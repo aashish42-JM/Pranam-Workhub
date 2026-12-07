@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+
+{% block body %}
+<div class="wh-shell">
+    {% include "includes/sidebar.html" %}
+    {% include "includes/mobile_sidebar.html" %}
+
+    <div class="wh-main-wrapper">
+        {% include "includes/topbar.html" %}
+
+        <main class="flex-grow-1 p-3 p-md-4">
+            <div class="container-fluid px-0">
+                {% include "includes/messages.html" %}
+                {% block content %}{% endblock %}
+            </div>
+        </main>
+
+        <footer class="bg-white border-top px-4 py-3 mt-auto">
+            <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2 text-muted small">
+                <span>&copy; {% now "Y" %} Pranam IT Solutions &mdash; Pranam WorkHub</span>
+                <span>Internal Operations &amp; Production Portal</span>
+            </div>
+        </footer>
+    </div>
+</div>
+{% endblock %}

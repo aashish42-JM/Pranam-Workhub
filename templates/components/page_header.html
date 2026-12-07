@@ -1,0 +1,15 @@
+<div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+    <div>
+        <h1 class="h4 fw-bold text-dark mb-1">{{ title }}</h1>
+        {% if subtitle %}
+            <p class="text-muted small mb-0">{{ subtitle }}</p>
+        {% endif %}
+    </div>
+    {% if badge_text %}
+        <div>
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
+                {{ badge_text }}
+            </span>
+        </div>
+    {% endif %}
+</div>

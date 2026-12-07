@@ -1,0 +1,94 @@
+{% extends "layouts/app_shell.html" %}
+
+{% block title %}My Profile{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=page_subtitle badge_text=profile_user.get_role_display %}
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="wh-card p-4 text-center">
+            {% if profile.avatar %}
+                <img
+                    src="{% url 'accounts:employee_avatar' profile_user.pk %}"
+                    alt="{{ profile_user.get_full_name|default:profile_user.username }}"
+                    class="rounded-circle object-fit-cover mb-3 border"
+                    width="92"
+                    height="92"
+                >
+            {% else %}
+                <span class="wh-avatar mx-auto mb-3" style="width: 80px; height: 80px; font-size: 1.5rem;">
+                    {{ profile_user.initials }}
+                </span>
+            {% endif %}
+
+            <h2 class="h5 fw-bold mb-1">
+                {{ profile_user.get_full_name|default:profile_user.username }}
+            </h2>
+            <div class="text-muted small mb-2">
+                {{ profile_user.designation|default:profile_user.get_role_display }}
+            </div>
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle mb-3">
+                {{ profile_user.get_role_display }}
+            </span>
+
+            <div class="d-grid gap-2 mt-2">
+                <a href="{% url 'accounts:profile_edit' %}" class="btn btn-wh-primary btn-sm">
+                    <i class="bi bi-pencil-square me-1"></i>Edit Profile
+                </a>
+                <a href="{% url 'accounts:password_change' %}" class="btn btn-wh-outline btn-sm">
+                    <i class="bi bi-key me-1"></i>Change Password
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="wh-card">
+            <div class="wh-card-header">
+                <h2 class="h6 fw-bold mb-0">Account &amp; Workplace Details</h2>
+            </div>
+            <div class="wh-card-body">
+                <div class="row g-3 small">
+                    <div class="col-sm-6">
+                        <div class="text-muted">Username</div>
+                        <div class="fw-semibold">{{ profile_user.username }}</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="text-muted">Email</div>
+                        <div class="fw-semibold">{{ profile_user.email|default:"—" }}</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="text-muted">Employee Code</div>
+                        <div class="fw-semibold tabular-nums">{{ profile.employee_code|default:"—" }}</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="text-muted">Department</div>
+                        <div class="fw-semibold">{{ profile.department|default:"—" }}</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="text-muted">Phone</div>
+                        <div class="fw-semibold tabular-nums">{{ profile_user.phone|default:"—" }}</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="text-muted">Joining Date</div>
+                        <div class="fw-semibold tabular-nums">{{ profile.joining_date|date:"M d, Y"|default:"—" }}</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="text-muted">Emergency Contact</div>
+                        <div class="fw-semibold">{{ profile.emergency_contact|default:"—" }}</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="text-muted">Address</div>
+                        <div class="fw-semibold">{{ profile.address|default:"—" }}</div>
+                    </div>
+                    <div class="col-12">
+                        <div class="text-muted">Bio / Notes</div>
+                        <div class="fw-semibold">{{ profile.bio|default:"—" }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

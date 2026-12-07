@@ -1,0 +1,71 @@
+{% extends "layouts/app_shell.html" %}
+
+{% block title %}{% if is_edit %}Edit Client{% else %}Add Client{% endif %}{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=page_subtitle badge_text="Admin Only" %}
+
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <div class="wh-card">
+            <div class="wh-card-header">
+                <h2 class="h6 fw-bold mb-0">
+                    {% if is_edit %}Update Client Details{% else %}New Client Profile{% endif %}
+                </h2>
+                <a href="{% url 'clients:client_list' %}" class="btn btn-wh-outline btn-sm">Back to Clients</a>
+            </div>
+            <div class="wh-card-body">
+                <form method="post" enctype="multipart/form-data" novalidate>
+                    {% csrf_token %}
+
+                    {% if form.non_field_errors %}
+                        <div class="mb-3">
+                            {% include "components/alert_banner.html" with variant="danger" title="Validation Error" message=form.non_field_errors|striptags %}
+                        </div>
+                    {% endif %}
+
+                    <div class="row g-3">
+                        {% for field in form %}
+                            {% if field.name == 'is_active' %}
+                                <div class="col-12">
+                                    <div class="form-check form-switch mt-2">
+                                        {{ field }}
+                                        <label class="form-check-label small fw-semibold" for="{{ field.id_for_label }}">
+                                            Active Client (available for new projects and active operations)
+                                        </label>
+                                    </div>
+                                    {% if field.errors %}
+                                        <div class="invalid-feedback d-block">{{ field.errors|striptags }}</div>
+                                    {% endif %}
+                                </div>
+                            {% else %}
+                                <div class="{% if field.name in 'brand_guidelines,notes,address' %}col-12{% else %}col-md-6{% endif %}">
+                                    <label for="{{ field.id_for_label }}" class="form-label small fw-semibold">
+                                        {{ field.label }}
+                                        {% if field.field.required %}<span class="text-danger">*</span>{% endif %}
+                                    </label>
+                                    {{ field }}
+                                    {% if field.help_text %}
+                                        <div class="form-text small">{{ field.help_text }}</div>
+                                    {% endif %}
+                                    {% if field.errors %}
+                                        <div class="invalid-feedback d-block">{{ field.errors|striptags }}</div>
+                                    {% endif %}
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+                        <a href="{% url 'clients:client_list' %}" class="btn btn-wh-outline btn-sm">Cancel</a>
+                        <button type="submit" class="btn btn-wh-primary btn-sm">
+                            <i class="bi bi-check2 me-1"></i>
+                            {% if is_edit %}Save Client{% else %}Create Client{% endif %}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

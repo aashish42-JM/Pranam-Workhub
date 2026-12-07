@@ -1,0 +1,17 @@
+{% load static %}
+<aside class="wh-sidebar d-none d-lg-flex" aria-label="Primary Sidebar">
+    <a href="{% url 'dashboard:home' %}" class="wh-sidebar-brand">
+        <img class="wh-brand-logo" src="{% static 'images/logo.jpeg' %}" alt="" width="28" height="28">
+        <div class="wh-brand-text lh-sm">
+            <div class="fw-bold fs-6">Pranam WorkHub</div>
+            <div class="small text-secondary" style="font-size: 0.72rem;">Pranam IT Solutions</div>
+        </div>
+    </a>
+
+    {% include "includes/sidebar_nav.html" %}
+
+    <div class="wh-sidebar-footer d-flex align-items-center justify-content-between gap-2">
+        <span class="wh-sidebar-footer-text">{{ user.get_role_display }} Portal</span>
+        <i class="bi bi-shield-check text-primary"></i>
+    </div>
+</aside>

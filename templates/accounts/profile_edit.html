@@ -1,0 +1,50 @@
+{% extends "layouts/app_shell.html" %}
+
+{% block title %}Edit Profile{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=page_subtitle %}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="wh-card">
+            <div class="wh-card-header">
+                <h2 class="h6 fw-bold mb-0">Personal Details</h2>
+                <a href="{% url 'accounts:profile' %}" class="btn btn-wh-outline btn-sm">Back to Profile</a>
+            </div>
+            <div class="wh-card-body">
+                <form method="post" enctype="multipart/form-data" novalidate>
+                    {% csrf_token %}
+
+                    {% if form.non_field_errors %}
+                        <div class="mb-3">
+                            {% include "components/alert_banner.html" with variant="danger" title="Please Check Form" message=form.non_field_errors|striptags %}
+                        </div>
+                    {% endif %}
+
+                    <div class="row g-3">
+                        {% for field in form %}
+                            <div class="{% if field.name == 'bio' or field.name == 'address' %}col-12{% else %}col-md-6{% endif %}">
+                                <label for="{{ field.id_for_label }}" class="form-label small fw-semibold">
+                                    {{ field.label }}
+                                </label>
+                                {{ field }}
+                                {% if field.errors %}
+                                    <div class="invalid-feedback d-block">{{ field.errors|striptags }}</div>
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+                        <a href="{% url 'accounts:profile' %}" class="btn btn-wh-outline btn-sm">Cancel</a>
+                        <button type="submit" class="btn btn-wh-primary btn-sm">
+                            <i class="bi bi-check2 me-1"></i>Save Changes
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

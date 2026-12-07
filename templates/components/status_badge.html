@@ -1,0 +1,18 @@
+<span class="wh-badge wh-badge-{{ status_key|default:'assigned' }}">
+    {% if status_key == 'assigned' %}
+        <i class="bi bi-circle"></i>
+    {% elif status_key == 'in-progress' %}
+        <i class="bi bi-play-circle-fill"></i>
+    {% elif status_key == 'submitted' %}
+        <i class="bi bi-send-check-fill"></i>
+    {% elif status_key == 'under-review' %}
+        <i class="bi bi-eye-fill"></i>
+    {% elif status_key == 'revision' %}
+        <i class="bi bi-arrow-repeat"></i>
+    {% elif status_key == 'approved' or status_key == 'completed' %}
+        <i class="bi bi-check-circle-fill"></i>
+    {% else %}
+        <i class="bi bi-dot"></i>
+    {% endif %}
+    <span>{{ label }}</span>
+</span>

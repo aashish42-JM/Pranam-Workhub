@@ -1,0 +1,70 @@
+{% extends "layouts/app_shell.html" %}
+
+{% block title %}Tasks & Approvals{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=page_subtitle %}
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">{% include "components/stat_card.html" with title="Total Tasks" value=total_tasks subtitle="Visible scope" icon="bi-check2-square" tone="navy" %}</div>
+    <div class="col-sm-6 col-xl-3">{% include "components/stat_card.html" with title="In Progress" value=in_progress_tasks subtitle="Assigned or active" icon="bi-play-circle" tone="primary" %}</div>
+    <div class="col-sm-6 col-xl-3">{% include "components/stat_card.html" with title="Review" value=review_tasks subtitle="Awaiting approval" icon="bi-file-earmark-check" tone="warning" %}</div>
+    <div class="col-sm-6 col-xl-3">{% include "components/stat_card.html" with title="Overdue" value=overdue_tasks subtitle="Deadline passed" icon="bi-alarm" tone="danger" %}</div>
+</div>
+
+<div class="wh-card">
+    <div class="wh-card-header">
+        <form method="get" class="d-flex flex-wrap gap-2 flex-grow-1">
+            <input type="search" name="q" value="{{ search_query }}" class="form-control form-control-sm" style="max-width:220px" placeholder="Search tasks...">
+            <select name="status" class="form-select form-select-sm" style="max-width:180px">
+                <option value="">All Statuses</option>
+                {% for value,label in status_choices %}<option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+            <select name="priority" class="form-select form-select-sm" style="max-width:150px">
+                <option value="">All Priorities</option>
+                {% for value,label in priority_choices %}<option value="{{ value }}" {% if selected_priority == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+            {% if user.is_admin %}
+                <select name="employee" class="form-select form-select-sm" style="max-width:170px">
+                    <option value="">All Assignees</option>
+                    {% for employee in employee_options %}<option value="{{ employee.pk }}" {% if selected_employee == employee.pk|stringformat:"s" %}selected{% endif %}>{{ employee.get_full_name|default:employee.username }}</option>{% endfor %}
+                </select>
+            {% endif %}
+            <button class="btn btn-wh-outline btn-sm" type="submit">Filter</button>
+        </form>
+        {% if user.is_admin %}
+            <a href="{% url 'tasks:task_create' %}" class="btn btn-wh-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>New Task</a>
+        {% endif %}
+    </div>
+    <div class="table-responsive">
+        <table class="table wh-table align-middle">
+            <thead><tr><th>Task</th><th>Client / Project</th><th>Assignees</th><th>Priority</th><th>Status</th><th>Deadline</th><th class="text-end">Actions</th></tr></thead>
+            <tbody>
+            {% for task in tasks %}
+                <tr>
+                    <td><a href="{% url 'tasks:task_detail' task.pk %}" class="fw-semibold text-dark text-decoration-none">{{ task.title }}</a><div class="text-muted small">{{ task.get_category_display }}</div></td>
+                    <td><div class="fw-medium">{{ task.client.name }}</div><div class="text-muted small">{{ task.project.name }}</div></td>
+                    <td>
+                        <div class="d-flex flex-wrap gap-1">
+                            {% for assignment in task.assignment_records.all %}
+                                <span class="wh-avatar wh-avatar-sm" title="{{ assignment.employee.get_full_name|default:assignment.employee.username }}">{{ assignment.employee.initials }}</span>
+                            {% empty %}<span class="text-muted small">Unassigned</span>{% endfor %}
+                        </div>
+                    </td>
+                    <td><span class="badge {% if task.priority == 'URGENT' %}bg-danger{% elif task.priority == 'HIGH' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ task.get_priority_display }}</span></td>
+                    <td>{% include "components/status_badge.html" with status_key=task.status_badge_key label=task.get_status_display %}</td>
+                    <td class="tabular-nums text-nowrap">
+                        {% if task.is_overdue %}<span class="text-danger fw-semibold">{{ task.deadline|date:"M d, Y" }} · Overdue</span>
+                        {% elif task.is_due_soon %}<span class="text-warning fw-semibold">{{ task.deadline|date:"M d, Y" }} · Due soon</span>
+                        {% else %}{{ task.deadline|date:"M d, Y" }}{% endif %}
+                    </td>
+                    <td class="text-end"><a href="{% url 'tasks:task_detail' task.pk %}" class="btn btn-wh-outline btn-sm">View</a></td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="7" class="p-4">{% include "components/empty_state.html" with icon="bi-check2-square" title="No Tasks Found" message="No tasks match your current scope or filters." %}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

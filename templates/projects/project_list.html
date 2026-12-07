@@ -1,0 +1,149 @@
+{% extends "layouts/app_shell.html" %}
+
+{% block title %}Projects{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=page_subtitle %}
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        {% include "components/stat_card.html" with title="Total Projects" value=total_projects subtitle="Visible scope" icon="bi-folder2-open" tone="navy" %}
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        {% include "components/stat_card.html" with title="Active" value=active_projects subtitle="Currently in production" icon="bi-play-circle" tone="primary" %}
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        {% include "components/stat_card.html" with title="Planning" value=planning_projects subtitle="Upcoming / briefing" icon="bi-clipboard2" tone="warning" %}
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        {% include "components/stat_card.html" with title="Completed" value=completed_projects subtitle="Delivered projects" icon="bi-check2-circle" tone="success" %}
+    </div>
+</div>
+
+<div class="wh-card">
+    <div class="wh-card-header">
+        <form method="get" class="d-flex flex-wrap align-items-center gap-2 flex-grow-1">
+            <input
+                type="search"
+                name="q"
+                value="{{ search_query }}"
+                class="form-control form-control-sm"
+                style="max-width: 210px;"
+                placeholder="Search project or client..."
+            >
+            <select name="client" class="form-select form-select-sm" style="max-width: 170px;">
+                <option value="">All Clients</option>
+                {% for c in client_options %}
+                    <option value="{{ c.pk }}" {% if selected_client == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>
+                {% endfor %}
+            </select>
+            <select name="category" class="form-select form-select-sm" style="max-width: 190px;">
+                <option value="">All Service Types</option>
+                {% for val, label in category_choices %}
+                    <option value="{{ val }}" {% if selected_category == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <select name="status" class="form-select form-select-sm" style="max-width: 150px;">
+                <option value="">All Statuses</option>
+                {% for val, label in status_choices %}
+                    <option value="{{ val }}" {% if selected_status == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            {% if user.is_admin %}
+                <select name="employee" class="form-select form-select-sm" style="max-width: 165px;">
+                    <option value="">All Assignees</option>
+                    {% for emp in employee_options %}
+                        <option value="{{ emp.pk }}" {% if selected_employee == emp.pk|stringformat:"s" %}selected{% endif %}>
+                            {{ emp.get_full_name|default:emp.username }}
+                        </option>
+                    {% endfor %}
+                </select>
+            {% endif %}
+            <button type="submit" class="btn btn-wh-outline btn-sm">Filter</button>
+            {% if search_query or selected_client or selected_status or selected_category or selected_employee %}
+                <a href="{% url 'projects:project_list' %}" class="btn btn-link btn-sm text-decoration-none">Reset</a>
+            {% endif %}
+        </form>
+
+        {% if user.is_admin %}
+            <a href="{% url 'projects:project_create' %}" class="btn btn-wh-primary btn-sm">
+                <i class="bi bi-plus-lg me-1"></i>New Project
+            </a>
+        {% endif %}
+    </div>
+
+    <div class="table-responsive">
+        <table class="table wh-table align-middle">
+            <thead>
+                <tr>
+                    <th>Project</th>
+                    <th>Client</th>
+                    <th>Timeline</th>
+                    <th>Assigned Team</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for project in projects %}
+                    <tr>
+                        <td>
+                            <div class="fw-semibold text-dark">
+                                <a href="{% url 'projects:project_detail' project.pk %}" class="text-decoration-none text-dark">
+                                    {{ project.name }}
+                                </a>
+                            </div>
+                            <div class="text-muted small">{{ project.get_service_category_display }}</div>
+                        </td>
+                        <td>
+                            <a href="{% url 'clients:client_detail' project.client.pk %}" class="text-decoration-none fw-medium">
+                                {{ project.client.name }}
+                            </a>
+                        </td>
+                        <td class="text-muted small tabular-nums text-nowrap">
+                            {{ project.start_date|date:"M d, Y" }}
+                            {% if project.end_date %}
+                                <span class="d-block">to {{ project.end_date|date:"M d, Y" }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="d-flex flex-wrap gap-1">
+                                {% for member in project.assigned_employees.all %}
+                                    <span
+                                        class="wh-avatar wh-avatar-sm"
+                                        title="{{ member.get_full_name|default:member.username }}"
+                                    >
+                                        {{ member.initials }}
+                                    </span>
+                                {% empty %}
+                                    <span class="text-muted small">Unassigned</span>
+                                {% endfor %}
+                            </div>
+                        </td>
+                        <td>
+                            {% include "components/status_badge.html" with status_key=project.status_badge_key label=project.get_status_display %}
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a href="{% url 'projects:project_detail' project.pk %}" class="btn btn-wh-outline btn-sm">
+                                View
+                            </a>
+                            {% if user.is_admin %}
+                                <a href="{% url 'projects:project_update' project.pk %}" class="btn btn-wh-outline btn-sm">
+                                    Edit
+                                </a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="6" class="p-4">
+                            {% include "components/empty_state.html" with icon="bi-folder2-open" title="No Projects Found" message="No projects match your current filters or assignments." %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

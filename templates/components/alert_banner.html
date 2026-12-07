@@ -1,0 +1,9 @@
+<div class="alert alert-{{ variant|default:'danger' }} d-flex align-items-start gap-2 border-0 shadow-sm mb-0" role="alert">
+    <i class="bi {% if variant == 'warning' %}bi-exclamation-triangle-fill{% elif variant == 'success' %}bi-check-circle-fill{% elif variant == 'info' %}bi-info-circle-fill{% else %}bi-x-octagon-fill{% endif %} fs-5 flex-shrink-0 mt-1"></i>
+    <div>
+        {% if title %}
+            <div class="fw-semibold">{{ title }}</div>
+        {% endif %}
+        <div class="small">{{ message }}</div>
+    </div>
+</div>

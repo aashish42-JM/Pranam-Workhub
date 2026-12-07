@@ -1,0 +1,21 @@
+{% load static %}
+<div
+    class="offcanvas offcanvas-start wh-mobile-offcanvas d-lg-none"
+    tabindex="-1"
+    id="mobileSidebar"
+    aria-labelledby="mobileSidebarLabel"
+>
+    <div class="offcanvas-header border-bottom border-secondary border-opacity-25">
+        <a href="{% url 'dashboard:home' %}" class="d-flex align-items-center gap-2 text-white text-decoration-none" id="mobileSidebarLabel">
+            <img class="wh-brand-logo" src="{% static 'images/logo.jpeg' %}" alt="" width="28" height="28">
+            <div class="lh-sm">
+                <div class="fw-bold">Pranam WorkHub</div>
+                <div class="small text-secondary" style="font-size: 0.72rem;">Pranam IT Solutions</div>
+            </div>
+        </a>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body p-0 d-flex flex-column">
+        {% include "includes/sidebar_nav.html" %}
+    </div>
+</div>

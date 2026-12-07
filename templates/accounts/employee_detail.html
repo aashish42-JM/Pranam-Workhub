@@ -1,0 +1,112 @@
+{% extends "layouts/app_shell.html" %}
+
+{% block title %}{{ employee.get_full_name|default:employee.username }}{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=page_subtitle badge_text=employee.get_role_display %}
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="wh-card p-4 text-center">
+            {% if profile.avatar %}
+                <img
+                    src="{% url 'accounts:employee_avatar' employee.pk %}"
+                    alt="{{ employee.get_full_name|default:employee.username }}"
+                    class="rounded-circle object-fit-cover mb-3 border"
+                    width="92"
+                    height="92"
+                >
+            {% else %}
+                <span class="wh-avatar mx-auto mb-3" style="width: 80px; height: 80px; font-size: 1.5rem;">
+                    {{ employee.initials }}
+                </span>
+            {% endif %}
+
+            <h2 class="h5 fw-bold mb-1">{{ employee.get_full_name|default:employee.username }}</h2>
+            <div class="text-muted small mb-2">{{ employee.designation|default:"No designation set" }}</div>
+            <div class="mb-3">
+                {% if employee.is_active %}
+                    {% include "components/status_badge.html" with status_key="approved" label="Active Account" %}
+                {% else %}
+                    {% include "components/status_badge.html" with status_key="revision" label="Deactivated" %}
+                {% endif %}
+            </div>
+
+            <div class="d-grid gap-2">
+                <a href="{% url 'accounts:employee_update' employee.pk %}" class="btn btn-wh-primary btn-sm">
+                    <i class="bi bi-pencil-square me-1"></i>Edit Account
+                </a>
+                {% if employee.pk != request.user.pk %}
+                    <form method="post" action="{% url 'accounts:employee_toggle_active' employee.pk %}">
+                        {% csrf_token %}
+                        {% if employee.is_active %}
+                            <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                                <i class="bi bi-person-slash me-1"></i>Deactivate Account
+                            </button>
+                        {% else %}
+                            <button type="submit" class="btn btn-outline-success btn-sm w-100">
+                                <i class="bi bi-person-check me-1"></i>Activate Account
+                            </button>
+                        {% endif %}
+                    </form>
+                {% endif %}
+                <a href="{% url 'accounts:employee_list' %}" class="btn btn-wh-outline btn-sm">
+                    Back to Directory
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
+        <div class="wh-card">
+            <div class="wh-card-header">
+                <h2 class="h6 fw-bold mb-0">Employee Information</h2>
+            </div>
+            <div class="wh-card-body">
+                <div class="row g-3 small">
+                    <div class="col-sm-6">
+                        <div class="text-muted">Username</div>
+                        <div class="fw-semibold">{{ employee.username }}</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="text-muted">Email</div>
+                        <div class="fw-semibold">{{ employee.email|default:"—" }}</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="text-muted">Employee Code</div>
+                        <div class="fw-semibold tabular-nums">{{ profile.employee_code|default:"—" }}</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="text-muted">Department</div>
+                        <div class="fw-semibold">{{ profile.department|default:"—" }}</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="text-muted">Phone</div>
+                        <div class="fw-semibold tabular-nums">{{ employee.phone|default:"—" }}</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="text-muted">Joining Date</div>
+                        <div class="fw-semibold tabular-nums">{{ profile.joining_date|date:"M d, Y"|default:"—" }}</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="text-muted">Emergency Contact</div>
+                        <div class="fw-semibold">{{ profile.emergency_contact|default:"—" }}</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="text-muted">Address</div>
+                        <div class="fw-semibold">{{ profile.address|default:"—" }}</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="text-muted">Date Joined System</div>
+                        <div class="fw-semibold tabular-nums">{{ employee.date_joined|date:"M d, Y" }}</div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="text-muted">Last Login</div>
+                        <div class="fw-semibold tabular-nums">{{ employee.last_login|date:"M d, Y H:i"|default:"Never" }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,71 @@
+{% extends "layouts/app_shell.html" %}
+
+{% block title %}Daily Attendance{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=page_subtitle %}
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl">{% include "components/stat_card.html" with title="Present" value=present_count subtitle="Attendance records" icon="bi-person-check" tone="success" %}</div>
+    <div class="col-sm-6 col-xl">{% include "components/stat_card.html" with title="Late" value=late_count subtitle="Beyond grace period" icon="bi-alarm" tone="warning" %}</div>
+    <div class="col-sm-6 col-xl">{% include "components/stat_card.html" with title="Incomplete" value=incomplete_count subtitle="Checked in, no check-out" icon="bi-hourglass-split" tone="primary" %}</div>
+    <div class="col-sm-6 col-xl">{% include "components/stat_card.html" with title="Finalized Absent" value=absent_count subtitle=employee_count_subtitle icon="bi-person-x" tone="danger" %}</div>
+    <div class="col-sm-6 col-xl">{% include "components/stat_card.html" with title="On Leave" value=leave_count subtitle="Approved leave" icon="bi-calendar2-check" tone="success" %}</div>
+</div>
+
+<div class="wh-card mb-4">
+    <div class="wh-card-header flex-wrap">
+        <form method="get" class="d-flex align-items-center gap-2">
+            <label for="attendance-date" class="small fw-semibold">Date</label>
+            <input id="attendance-date" class="form-control form-control-sm" type="date" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+            <button class="btn btn-wh-outline btn-sm">View Day</button>
+        </form>
+        <a href="{% url 'attendance:monthly' %}" class="btn btn-wh-primary btn-sm"><i class="bi bi-file-earmark-bar-graph me-1"></i>Monthly Report</a>
+    </div>
+    {% if finalization %}
+        <div class="alert alert-success rounded-0 mb-0">
+            Finalized by {{ finalization.finalized_by.get_full_name|default:finalization.finalized_by.username|default:"Admin" }} at {{ finalization.finalized_at|date:"M d, Y H:i" }} Kathmandu time. No further employee check-in/out is allowed.
+        </div>
+    {% elif not is_future %}
+        <div class="p-3 border-bottom d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+            <div class="small text-muted">Missing employees are not considered absent until an admin finalizes the date. Today’s day can be finalized after {{ end_time|time:"H:i" }} Kathmandu time.</div>
+            {% if not is_today or now_local|date:"H:i" >= end_time|time:"H:i" %}
+                <form method="post" action="{% url 'attendance:finalize' %}" onsubmit="return confirm('Finalize this date and mark active employees without a record absent?')">
+                    {% csrf_token %}<input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+                    <button class="btn btn-outline-danger btn-sm">Finalize Day &amp; Record Absences</button>
+                </form>
+            {% endif %}
+        </div>
+    {% endif %}
+    <div class="table-responsive">
+        <table class="table wh-table align-middle mb-0">
+            <thead><tr><th>Employee</th><th>Status</th><th>Check-in</th><th>Check-out</th><th>Duration</th><th>Flags</th><th class="text-end">Actions</th></tr></thead>
+            <tbody>
+                {% for record in records %}
+                    <tr>
+                        <td><div class="fw-semibold">{{ record.employee.get_full_name|default:record.employee.username }}</div><div class="text-muted small">{{ record.employee.designation }}</div></td>
+                        <td>{% if record.status == 'ABSENT' %}<span class="badge bg-danger-subtle text-danger">Absent</span>{% elif record.status == 'ON_LEAVE' %}<span class="badge bg-success-subtle text-success">On Leave</span>{% else %}<span class="badge bg-success-subtle text-success">Present</span>{% endif %}</td>
+                        <td>{{ record.check_in|date:"H:i"|default:"—" }}</td>
+                        <td>{{ record.check_out|date:"H:i"|default:"—" }}</td>
+                        <td>{{ record.duration_display }}</td>
+                        <td>
+                            {% if record.is_late %}<span class="badge bg-warning-subtle text-warning-emphasis">Late</span>{% endif %}
+                            {% if record.is_early_departure %}<span class="badge bg-warning-subtle text-warning-emphasis">Early departure</span>{% endif %}
+                            {% if not record.check_out and record.status == 'PRESENT' %}<span class="badge bg-secondary-subtle text-secondary">Incomplete</span>{% endif %}
+                        </td>
+                        <td class="text-end"><a href="{% url 'attendance:correction' record.pk %}" class="btn btn-wh-outline btn-sm">Correct</a></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="7" class="p-4">{% include "components/empty_state.html" with icon="bi-clock-history" title="No Attendance Recorded" message="No employee has checked in for this date. Unrecorded employees are not marked absent until the day is finalized." %}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if not finalization and not is_future %}
+        <div class="border-top p-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span class="text-muted small">Need to add or correct a record? Changes are audited.</span>
+            <a href="{% url 'attendance:correction_create' %}?date={{ selected_date|date:'Y-m-d' }}" class="btn btn-wh-outline btn-sm">Add / Correct Record</a>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

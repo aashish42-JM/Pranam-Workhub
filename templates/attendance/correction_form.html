@@ -1,0 +1,47 @@
+{% extends "layouts/app_shell.html" %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=page_subtitle %}
+<div class="row"><div class="col-lg-7"><div class="wh-card"><div class="wh-card-body p-4">
+    <form method="post">
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+        {% if not record %}
+            <div class="mb-3"><label class="form-label fw-semibold" for="employee">Employee</label><select class="form-select" name="employee" id="employee" required>{% for employee in employees %}<option value="{{ employee.pk }}" {% if selected_employee|stringformat:"s" == employee.pk|stringformat:"s" %}selected{% endif %}>{{ employee.get_full_name|default:employee.username }}</option>{% endfor %}</select></div>
+            <div class="mb-3"><label class="form-label fw-semibold" for="record-date">Attendance date</label><input id="record-date" type="date" name="date" value="{{ selected_date|date:'Y-m-d' }}" max="{% now 'Y-m-d' %}" class="form-control" required></div>
+        {% else %}
+            <div class="alert alert-light border"><strong>{{ record.employee.get_full_name|default:record.employee.username }}</strong> · {{ record.date|date:"D, M d, Y" }}</div>
+        {% endif %}
+        {% for field in form %}
+            <div class="mb-3">
+                <label for="{{ field.id_for_label }}" class="form-label fw-semibold">{{ field.label }}</label>
+                {{ field }}
+                {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+        {% endfor %}
+        <div class="alert alert-warning small">Absent status can only be recorded after an admin explicitly finalizes that date. Check-out requires a check-in. All saved changes are retained in the audit history.</div>
+        <div class="d-flex justify-content-end gap-2"><a href="{% url 'attendance:daily' %}?date={{ selected_date|date:'Y-m-d' }}" class="btn btn-wh-outline">Cancel</a><button type="submit" class="btn btn-wh-primary">Save Correction</button></div>
+    </form>
+</div></div></div></div>
+{% if record and correction_history %}
+<div class="row mt-4"><div class="col-lg-7"><div class="wh-card">
+    <div class="wh-card-header"><h2 class="h6 fw-bold mb-0">Correction Audit History</h2></div>
+    <div class="table-responsive"><table class="table wh-table align-middle mb-0">
+        <thead><tr><th>Changed</th><th>By</th><th>Reason</th><th>Before → After</th></tr></thead>
+        <tbody>
+            {% for correction in correction_history %}
+                <tr>
+                    <td class="text-nowrap small">{{ correction.created_at|date:"M d, Y H:i" }}</td>
+                    <td>{{ correction.corrected_by.get_full_name|default:correction.corrected_by.username|default:"—" }}</td>
+                    <td>{{ correction.reason }}</td>
+                    <td class="small text-nowrap">{{ correction.old_status|default:"—" }} {{ correction.old_check_in|date:"H:i"|default:"—" }}–{{ correction.old_check_out|date:"H:i"|default:"—" }}<br><strong>{{ correction.new_status }} {{ correction.new_check_in|date:"H:i"|default:"—" }}–{{ correction.new_check_out|date:"H:i"|default:"—" }}</strong></td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table></div>
+</div></div></div>
+{% endif %}
+{% endblock %}

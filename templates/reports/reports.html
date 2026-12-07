@@ -1,0 +1,212 @@
+{% extends "layouts/app_shell.html" %}
+
+{% block title %}Reports &amp; Analytics{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=page_subtitle %}
+
+<div class="wh-card mb-4">
+    <div class="wh-card-header"><h2 class="h6 fw-bold mb-0">Report filters</h2></div>
+    <form method="get" class="wh-card-body">
+        {% if filter_form.non_field_errors %}<div class="alert alert-danger">{{ filter_form.non_field_errors }}</div>{% endif %}
+        <div class="row g-3 align-items-end">
+            {% for field in filter_form %}
+                {% if field.name != "employee" or is_admin %}
+                    <div class="col-sm-6 col-xl-3">
+                        <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% for error in field.errors %}<div class="small text-danger mt-1">{{ error }}</div>{% endfor %}
+                    </div>
+                {% endif %}
+            {% endfor %}
+            <div class="col-sm-6 col-xl-3 d-flex gap-2">
+                <button class="btn btn-wh-primary">Apply filters</button>
+                <a href="{% url 'reports:home' %}" class="btn btn-wh-outline">Clear</a>
+            </div>
+        </div>
+        <p class="form-text mb-0 mt-3">Task date filters use task deadlines. Attendance and work hours use attendance dates. Leave requests are included when their date range overlaps the selected period. Client filtering applies to task metrics; employee filtering applies across task, attendance, and leave metrics.</p>
+    </form>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">{% include "components/stat_card.html" with title="Total Tasks" value=total_tasks subtitle="Tasks in the selected deadline range" icon="bi-list-task" tone="primary" %}</div>
+    <div class="col-sm-6 col-xl-3">{% include "components/stat_card.html" with title="Completed" value=completed_count subtitle="Approved or completed status" icon="bi-check2-circle" tone="success" %}</div>
+    <div class="col-sm-6 col-xl-3">{% include "components/stat_card.html" with title="Pending Work" value=pending_count subtitle="Assigned, in progress, or revision requested" icon="bi-hourglass-split" tone="warning" %}</div>
+    <div class="col-sm-6 col-xl-3">{% include "components/stat_card.html" with title="Awaiting Approval" value=awaiting_approval_count subtitle="Submitted or under review" icon="bi-patch-check" tone="navy" %}</div>
+    <div class="col-sm-6 col-xl-3">{% include "components/stat_card.html" with title="Overdue" value=overdue_count subtitle="Unfinished tasks past deadline; overlaps other task groups" icon="bi-alarm" tone="danger" %}</div>
+    <div class="col-sm-6 col-xl-3">
+        {% if has_on_time_data %}
+            {% include "components/stat_card.html" with title="On-time Completion" value=on_time_rate_display subtitle=on_time_subtitle icon="bi-calendar2-check" tone="success" %}
+        {% else %}
+            {% include "components/stat_card.html" with title="On-time Completion" value="—" subtitle="No completion timestamps available for this period" icon="bi-calendar2-check" tone="secondary" %}
+        {% endif %}
+    </div>
+    <div class="col-sm-6 col-xl-3">{% include "components/stat_card.html" with title="Recorded Work Hours" value=work_hours subtitle=work_hours_subtitle icon="bi-clock-history" tone="primary" %}</div>
+    <div class="col-sm-6 col-xl-3">{% include "components/stat_card.html" with title="Approved Leave Days" value=approved_leave_days subtitle=approved_leave_subtitle icon="bi-calendar2-minus" tone="success" %}</div>
+</div>
+
+<div class="alert alert-light border small mb-4">
+    <strong>Metric definitions:</strong>
+    Completed includes Approved or Completed tasks. Pending Work includes Assigned, In Progress, or Revision Requested tasks; Awaiting Approval is reported separately. Overdue is an overlapping subset of unfinished tasks with a deadline before today. On-time rate is completed tasks with a recorded Completed transition on or before the deadline, divided by completed tasks with that audit timestamp; tasks without a completion history are excluded. Work hours sum only attendance records with both check-in and check-out. Absence counts include only finalized absences. Approved leave days are inclusive calendar days clipped to the selected date range.
+</div>
+
+<div class="row g-4 mb-4">
+    <div class="col-xl-6">
+        <div class="wh-card h-100">
+            <div class="wh-card-header"><div><h2 class="h6 fw-bold mb-0">Task Status</h2><div class="small text-muted">Counts, not a productivity score</div></div></div>
+            <div class="wh-card-body"><div style="height: 280px"><canvas id="taskStatusChart" aria-label="Task status counts"></canvas></div></div>
+        </div>
+    </div>
+    {% if is_admin %}
+        <div class="col-xl-6">
+            <div class="wh-card h-100">
+                <div class="wh-card-header"><div><h2 class="h6 fw-bold mb-0">Tasks by Client</h2><div class="small text-muted">Top 10 clients by task count</div></div></div>
+                <div class="wh-card-body"><div style="height: 280px"><canvas id="clientTaskChart" aria-label="Task counts by client"></canvas></div></div>
+            </div>
+        </div>
+    {% endif %}
+    <div class="col-12">
+        <div class="wh-card">
+            <div class="wh-card-header"><div><h2 class="h6 fw-bold mb-0">{% if is_admin %}Recorded Work Hours by Day{% else %}My Recorded Work Hours by Day{% endif %}</h2><div class="small text-muted">Most recent 31 attendance dates with completed check-in/out records</div></div></div>
+            <div class="wh-card-body"><div style="height: 280px"><canvas id="workHoursChart" aria-label="Recorded work hours by day"></canvas></div></div>
+        </div>
+    </div>
+</div>
+
+{% if is_admin %}
+<div class="wh-card mb-4">
+    <div class="wh-card-header"><div><h2 class="h6 fw-bold mb-0">Employee Workload</h2><div class="small text-muted">Open assigned tasks per active employee, including work awaiting approval</div></div></div>
+    <div class="table-responsive">
+        <table class="table wh-table align-middle mb-0">
+            <thead><tr><th>Employee</th><th>Open assigned tasks</th></tr></thead>
+            <tbody>{% for employee in workload_rows %}
+                <tr><td>{{ employee.get_full_name|default:employee.username }}</td><td>{{ employee.open_task_count }}</td></tr>
+            {% empty %}<tr><td colspan="2" class="p-4 text-muted">No open task assignments match these filters.</td></tr>{% endfor %}</tbody>
+        </table>
+    </div>
+</div>
+
+<div class="wh-card mb-4">
+    <div class="wh-card-header"><div><h2 class="h6 fw-bold mb-0">Client Task Report</h2><div class="small text-muted">Task counts by client for the selected deadline range</div></div></div>
+    <div class="table-responsive">
+        <table class="table wh-table align-middle mb-0">
+            <thead><tr><th>Client</th><th>Total</th><th>Completed</th><th>Pending work</th><th>Awaiting approval</th><th>Overdue</th></tr></thead>
+            <tbody>{% for row in client_rows %}
+                <tr><td>{{ row.client__name }}</td><td>{{ row.total }}</td><td>{{ row.completed }}</td><td>{{ row.pending }}</td><td>{{ row.awaiting_approval }}</td><td>{{ row.overdue }}</td></tr>
+            {% empty %}<tr><td colspan="6" class="p-4 text-muted">No tasks match these filters.</td></tr>{% endfor %}</tbody>
+        </table>
+    </div>
+</div>
+{% else %}
+<div class="wh-card mb-4">
+    <div class="wh-card-header"><div><h2 class="h6 fw-bold mb-0">My Tasks</h2><div class="small text-muted">Up to 25 tasks in the selected deadline range</div></div></div>
+    <div class="table-responsive">
+        <table class="table wh-table align-middle mb-0">
+            <thead><tr><th>Task</th><th>Client</th><th>Deadline</th><th>Status</th></tr></thead>
+            <tbody>{% for task in employee_task_history %}
+                <tr><td><a href="{% url 'tasks:task_detail' task.pk %}">{{ task.title }}</a></td><td>{{ task.client.name }}</td><td>{{ task.deadline|date:"M d, Y" }}</td><td>{{ task.get_status_display }}</td></tr>
+            {% empty %}<tr><td colspan="4" class="p-4 text-muted">No assigned tasks match these filters.</td></tr>{% endfor %}</tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<div class="row g-4">
+    <div class="col-xl-6">
+        <div class="wh-card h-100">
+            <div class="wh-card-header"><div><h2 class="h6 fw-bold mb-0">Attendance Report</h2><div class="small text-muted">Selected attendance dates</div></div></div>
+            <div class="wh-card-body">
+                <div class="d-flex flex-wrap gap-3 mb-3 small">
+                    <span>Present: <strong>{{ present_count }}</strong></span>
+                    <span>Finalized absent: <strong>{{ absent_count }}</strong></span>
+                    <span>On leave: <strong>{{ on_leave_count }}</strong></span>
+                    <span>Incomplete: <strong>{{ incomplete_count }}</strong></span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table wh-table table-sm align-middle mb-0">
+                        <thead><tr>{% if is_admin and not selected_employee %}<th>Employee</th>{% endif %}<th>Date</th><th>Status</th><th>Check-in</th><th>Check-out</th></tr></thead>
+                        <tbody>{% for record in attendance_history %}
+                            <tr>
+                                {% if is_admin and not selected_employee %}<td>{{ record.employee.get_full_name|default:record.employee.username }}</td>{% endif %}
+                                <td>{{ record.date|date:"M d, Y" }}</td><td>{{ record.get_status_display }}</td><td>{{ record.check_in|date:"H:i"|default:"—" }}</td><td>{{ record.check_out|date:"H:i"|default:"—" }}</td>
+                            </tr>
+                        {% empty %}<tr><td colspan="{% if is_admin and not selected_employee %}5{% else %}4{% endif %}" class="text-muted">No attendance records match these filters.</td></tr>{% endfor %}</tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-6">
+        <div class="wh-card h-100">
+            <div class="wh-card-header"><div><h2 class="h6 fw-bold mb-0">Leave Report</h2><div class="small text-muted">Requests overlapping the selected dates</div></div></div>
+            <div class="wh-card-body">
+                <div class="d-flex flex-wrap gap-3 mb-3 small">
+                    <span>Pending: <strong>{{ leave_pending_count }}</strong></span>
+                    <span>Approved: <strong>{{ leave_approved_count }}</strong></span>
+                    <span>Rejected: <strong>{{ leave_rejected_count }}</strong></span>
+                    <span>Approved days: <strong>{{ approved_leave_days }}</strong></span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table wh-table table-sm align-middle mb-0">
+                        <thead><tr>{% if is_admin and not selected_employee %}<th>Employee</th>{% endif %}<th>Type</th><th>Dates</th><th>Status</th></tr></thead>
+                        <tbody>{% for leave in leave_history %}
+                            <tr>
+                                {% if is_admin and not selected_employee %}<td>{{ leave.employee.get_full_name|default:leave.employee.username }}</td>{% endif %}
+                                <td>{{ leave.get_leave_type_display }}</td><td>{{ leave.start_date|date:"M d" }} – {{ leave.end_date|date:"M d, Y" }}</td><td>{{ leave.get_status_display }}</td>
+                            </tr>
+                        {% empty %}<tr><td colspan="{% if is_admin and not selected_employee %}4{% else %}3{% endif %}" class="text-muted">No leave requests match these filters.</td></tr>{% endfor %}</tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{ task_status_chart|json_script:"task-status-chart-data" }}
+{{ client_chart|json_script:"client-chart-data" }}
+{{ work_hours_chart|json_script:"work-hours-chart-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const readData = (id) => {
+        const node = document.getElementById(id);
+        return node ? JSON.parse(node.textContent) : null;
+    };
+    const taskData = readData("task-status-chart-data");
+    const taskCanvas = document.getElementById("taskStatusChart");
+    if (taskData && taskCanvas && typeof Chart !== "undefined") {
+        new Chart(taskCanvas, {
+            type: "bar",
+            data: {
+                labels: taskData.labels,
+                datasets: [{ label: "Tasks", data: taskData.values, backgroundColor: ["#16a34a", "#d97706", "#2563eb"] }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+        });
+    }
+
+    const clientData = readData("client-chart-data");
+    const clientCanvas = document.getElementById("clientTaskChart");
+    if (clientData && clientCanvas && typeof Chart !== "undefined") {
+        new Chart(clientCanvas, {
+            type: "bar",
+            data: { labels: clientData.labels, datasets: [{ label: "Tasks", data: clientData.values, backgroundColor: "#2563eb" }] },
+            options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, scales: { x: { beginAtZero: true, ticks: { precision: 0 } } } }
+        });
+    }
+
+    const hoursData = readData("work-hours-chart-data");
+    const hoursCanvas = document.getElementById("workHoursChart");
+    if (hoursData && hoursCanvas && typeof Chart !== "undefined") {
+        new Chart(hoursCanvas, {
+            type: "line",
+            data: { labels: hoursData.labels, datasets: [{ label: "Recorded hours", data: hoursData.values, borderColor: "#0f766e", backgroundColor: "rgba(15, 118, 110, 0.12)", fill: true, tension: 0.2 }] },
+            options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+        });
+    }
+});
+</script>
+{% endblock %}

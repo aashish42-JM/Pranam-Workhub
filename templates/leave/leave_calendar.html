@@ -1,0 +1,32 @@
+{% extends "layouts/app_shell.html" %}
+
+{% block title %}Leave Calendar{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=page_subtitle %}
+<div class="wh-card">
+    <div class="wh-card-header">
+        <a class="btn btn-wh-outline btn-sm" href="?month={{ previous_month }}">Previous</a>
+        <h2 class="h6 fw-bold mb-0">{{ month_start|date:"F Y" }}</h2>
+        <a class="btn btn-wh-outline btn-sm" href="?month={{ next_month }}">Next</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-bordered align-middle mb-0">
+            <thead><tr>{% for weekday in weekdays %}<th class="text-center">{{ weekday }}</th>{% endfor %}</tr></thead>
+            <tbody>
+                {% for week in calendar_rows %}
+                <tr>{% for day in week %}
+                    <td class="align-top" style="height: 120px; min-width: 110px">
+                        {% if day.day %}<div class="fw-semibold">{{ day.day }}</div>
+                            {% for leave_request in day.leave_requests %}
+                                <div class="small rounded bg-success-subtle text-success-emphasis px-2 py-1 mt-1">{{ leave_request.employee.get_full_name|default:leave_request.employee.username }} — {{ leave_request.get_leave_type_display }}</div>
+                            {% endfor %}
+                        {% endif %}
+                    </td>
+                {% endfor %}</tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

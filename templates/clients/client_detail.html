@@ -1,0 +1,249 @@
+{% extends "layouts/app_shell.html" %}
+
+{% block title %}{{ client.name }}{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=page_subtitle %}
+
+<div class="row g-4">
+    <!-- Left Column: Brand Identity & Contact Details -->
+    <div class="col-lg-4 d-flex flex-column gap-4">
+        <div class="wh-card p-4">
+            <div class="text-center mb-3">
+                {% if client.logo %}
+                    <img
+                        src="{% url 'clients:client_logo' client.pk %}"
+                        alt="{{ client.name }}"
+                        class="rounded border object-fit-contain bg-white p-1 mb-3"
+                        width="88"
+                        height="88"
+                    >
+                {% else %}
+                    <span class="wh-avatar mx-auto mb-3" style="width: 76px; height: 76px; font-size: 1.4rem;">
+                        {{ client.initials }}
+                    </span>
+                {% endif %}
+                <h2 class="h5 fw-bold mb-1">{{ client.name }}</h2>
+                <div class="text-muted small mb-2">{{ client.industry|default:"Client Account" }}</div>
+                {% if client.is_active %}
+                    {% include "components/status_badge.html" with status_key="approved" label="Active Client" %}
+                {% else %}
+                    {% include "components/status_badge.html" with status_key="revision" label="Inactive Client" %}
+                {% endif %}
+            </div>
+
+            <hr>
+
+            <div class="d-flex flex-column gap-2 small">
+                <div>
+                    <span class="text-muted d-block">Primary Contact</span>
+                    <span class="fw-semibold">{{ client.contact_person }}</span>
+                </div>
+                <div>
+                    <span class="text-muted d-block">Phone</span>
+                    <span class="fw-semibold tabular-nums">{{ client.phone }}</span>
+                    {% if client.alternate_phone %}
+                        <span class="text-muted d-block tabular-nums">Alt: {{ client.alternate_phone }}</span>
+                    {% endif %}
+                </div>
+                <div>
+                    <span class="text-muted d-block">Email</span>
+                    <span class="fw-semibold">{{ client.email|default:"—" }}</span>
+                </div>
+                <div>
+                    <span class="text-muted d-block">Website</span>
+                    {% if client.website %}
+                        <a href="{{ client.website }}" target="_blank" rel="noopener noreferrer" class="text-decoration-none">
+                            {{ client.website }}
+                        </a>
+                    {% else %}
+                        <span class="fw-semibold">—</span>
+                    {% endif %}
+                </div>
+                <div>
+                    <span class="text-muted d-block">Address</span>
+                    <span class="fw-semibold">{{ client.address|default:"—" }}</span>
+                </div>
+                {% if client.brand_colors %}
+                    <div>
+                        <span class="text-muted d-block">Brand Colors</span>
+                        <span class="fw-semibold">{{ client.brand_colors }}</span>
+                    </div>
+                {% endif %}
+            </div>
+
+            {% if user.is_admin %}
+                <div class="d-grid gap-2 mt-4 pt-3 border-top">
+                    <a href="{% url 'projects:project_create' %}?client={{ client.pk }}" class="btn btn-wh-primary btn-sm">
+                        <i class="bi bi-folder-plus me-1"></i>New Project for Client
+                    </a>
+                    <a href="{% url 'clients:client_update' client.pk %}" class="btn btn-wh-outline btn-sm">
+                        <i class="bi bi-pencil-square me-1"></i>Edit Client
+                    </a>
+                    <form method="post" action="{% url 'clients:client_toggle_active' client.pk %}">
+                        {% csrf_token %}
+                        {% if client.is_active %}
+                            <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                                <i class="bi bi-pause-circle me-1"></i>Deactivate Client
+                            </button>
+                        {% else %}
+                            <button type="submit" class="btn btn-outline-success btn-sm w-100">
+                                <i class="bi bi-play-circle me-1"></i>Activate Client
+                            </button>
+                        {% endif %}
+                    </form>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Right Column: Guidelines, Brand Assets, and Client Projects -->
+    <div class="col-lg-8 d-flex flex-column gap-4">
+        <div class="wh-card">
+            <div class="wh-card-header">
+                <h2 class="h6 fw-bold mb-0">Brand Guidelines &amp; Notes</h2>
+            </div>
+            <div class="wh-card-body small">
+                <div class="mb-3">
+                    <div class="text-muted fw-semibold mb-1">Creative / Brand Guidelines</div>
+                    <p class="mb-0 text-dark" style="white-space: pre-line;">
+                        {{ client.brand_guidelines|default:"No brand guidelines recorded yet." }}
+                    </p>
+                </div>
+                {% if client.notes %}
+                    <div class="pt-3 border-top">
+                        <div class="text-muted fw-semibold mb-1">Internal Account Notes</div>
+                        <p class="mb-0 text-dark" style="white-space: pre-line;">{{ client.notes }}</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Brand Assets Library -->
+        <div class="wh-card">
+            <div class="wh-card-header">
+                <div>
+                    <h2 class="h6 fw-bold mb-0">Brand Assets Library</h2>
+                    <div class="text-muted small">Logos, style guides, fonts, and templates</div>
+                </div>
+                <span class="badge bg-primary-subtle text-primary">{{ brand_assets|length }} files</span>
+            </div>
+            <div class="wh-card-body">
+                {% if user.is_admin and asset_form %}
+                    <form
+                        method="post"
+                        action="{% url 'clients:brand_asset_upload' client.pk %}"
+                        enctype="multipart/form-data"
+                        class="p-3 bg-light border rounded mb-4"
+                    >
+                        {% csrf_token %}
+                        <div class="fw-semibold small mb-2">Upload Brand Asset</div>
+                        <div class="row g-2 align-items-end">
+                            <div class="col-md-4">
+                                <label class="form-label small mb-1" for="{{ asset_form.title.id_for_label }}">Title</label>
+                                {{ asset_form.title }}
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small mb-1" for="{{ asset_form.asset_type.id_for_label }}">Type</label>
+                                {{ asset_form.asset_type }}
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label small mb-1" for="{{ asset_form.file.id_for_label }}">File (max 25 MB)</label>
+                                {{ asset_form.file }}
+                            </div>
+                            <div class="col-md-9">
+                                <label class="form-label small mb-1" for="{{ asset_form.notes.id_for_label }}">Notes</label>
+                                {{ asset_form.notes }}
+                            </div>
+                            <div class="col-md-3">
+                                <button type="submit" class="btn btn-wh-primary btn-sm w-100">
+                                    <i class="bi bi-upload me-1"></i>Upload Asset
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                {% endif %}
+
+                {% if brand_assets %}
+                    <div class="list-group list-group-flush">
+                        {% for asset in brand_assets %}
+                            <div class="list-group-item px-0 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                <div>
+                                    <div class="fw-semibold small text-dark">
+                                        {{ asset.title }}
+                                        <span class="badge bg-secondary-subtle text-secondary ms-1">{{ asset.get_asset_type_display }}</span>
+                                    </div>
+                                    <div class="text-muted" style="font-size: 0.78rem;">
+                                        {% if asset.notes %}{{ asset.notes }} &bull; {% endif %}
+                                        Uploaded {{ asset.created_at|date:"M d, Y" }}
+                                    </div>
+                                </div>
+                                <div class="d-flex gap-2">
+                                    <a href="{% url 'clients:brand_asset_download' client.pk asset.pk %}" class="btn btn-wh-outline btn-sm">
+                                        <i class="bi bi-download me-1"></i>Download
+                                    </a>
+                                    {% if user.is_admin %}
+                                        <form method="post" action="{% url 'clients:brand_asset_delete' client.pk asset.pk %}">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                                        </form>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    {% include "components/empty_state.html" with icon="bi-images" title="No Brand Assets Uploaded" message="Upload logos, PDF guidelines, fonts, or templates for the creative team." %}
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Client Projects -->
+        <div class="wh-card">
+            <div class="wh-card-header">
+                <h2 class="h6 fw-bold mb-0">Client Projects</h2>
+                <span class="badge bg-primary-subtle text-primary">{{ client_projects|length }} total</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table wh-table align-middle">
+                    <thead>
+                        <tr>
+                            <th>Project</th>
+                            <th>Service</th>
+                            <th>Timeline</th>
+                            <th>Status</th>
+                            <th class="text-end">Open</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for project in client_projects %}
+                            <tr>
+                                <td class="fw-semibold">{{ project.name }}</td>
+                                <td class="text-muted small">{{ project.get_service_category_display }}</td>
+                                <td class="text-muted small tabular-nums">
+                                    {{ project.start_date|date:"M d, Y" }}
+                                    {% if project.end_date %}&ndash; {{ project.end_date|date:"M d, Y" }}{% endif %}
+                                </td>
+                                <td>
+                                    {% include "components/status_badge.html" with status_key=project.status_badge_key label=project.get_status_display %}
+                                </td>
+                                <td class="text-end">
+                                    <a href="{% url 'projects:project_detail' project.pk %}" class="btn btn-wh-outline btn-sm">
+                                        View
+                                    </a>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="5" class="p-4">
+                                    {% include "components/empty_state.html" with icon="bi-folder2-open" title="No Projects Yet" message="No projects are linked to this client yet." %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

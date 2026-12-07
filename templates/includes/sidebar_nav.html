@@ -1,0 +1,126 @@
+<div class="wh-sidebar-scroll">
+    <div class="wh-nav-section-label">Overview</div>
+    {% if user.is_admin %}
+        <a
+            href="{% url 'dashboard:admin_dashboard' %}"
+            class="wh-nav-link {% if active_nav == 'admin_dashboard' %}active{% endif %}"
+        >
+            <i class="bi bi-speedometer2"></i>
+            <span class="wh-nav-label">Admin Dashboard</span>
+        </a>
+    {% endif %}
+    <a
+        href="{% url 'dashboard:employee_dashboard' %}"
+        class="wh-nav-link {% if active_nav == 'employee_dashboard' %}active{% endif %}"
+    >
+        <i class="bi bi-person-workspace"></i>
+        <span class="wh-nav-label">My Workspace</span>
+    </a>
+
+    {% if user.is_admin %}
+        <div class="wh-nav-section-label">Team &amp; Access</div>
+        <a
+            href="{% url 'accounts:employee_list' %}"
+            class="wh-nav-link {% if active_nav == 'employees' %}active{% endif %}"
+        >
+            <i class="bi bi-people"></i>
+            <span class="wh-nav-label">Employees</span>
+        </a>
+        <a
+            href="{% url 'attendance:daily' %}"
+            class="wh-nav-link {% if active_nav == 'attendance' %}active{% endif %}"
+        >
+            <i class="bi bi-clock-history"></i>
+            <span class="wh-nav-label">Attendance</span>
+        </a>
+    {% endif %}
+    {% if not user.is_admin %}
+        <a
+            href="{% url 'attendance:my_attendance' %}"
+            class="wh-nav-link {% if active_nav == 'attendance' %}active{% endif %}"
+        >
+            <i class="bi bi-clock-history"></i>
+            <span class="wh-nav-label">My Attendance</span>
+        </a>
+    {% endif %}
+    <a
+        href="{% url 'leave:list' %}"
+        class="wh-nav-link {% if active_nav == 'leave' %}active{% endif %}"
+    >
+        <i class="bi bi-calendar2-minus"></i>
+        <span class="wh-nav-label">{% if user.is_admin %}Leave Requests{% else %}My Leave{% endif %}</span>
+    </a>
+
+    <div class="wh-nav-section-label">Operations</div>
+    <a
+        href="{% url 'clients:client_list' %}"
+        class="wh-nav-link {% if active_nav == 'clients' %}active{% endif %}"
+    >
+        <i class="bi bi-buildings"></i>
+        <span class="wh-nav-label">Clients</span>
+    </a>
+    <a
+        href="{% url 'projects:project_list' %}"
+        class="wh-nav-link {% if active_nav == 'projects' %}active{% endif %}"
+    >
+        <i class="bi bi-folder2-open"></i>
+        <span class="wh-nav-label">Projects</span>
+    </a>
+    <a
+        href="{% url 'tasks:task_list' %}"
+        class="wh-nav-link {% if active_nav == 'tasks' %}active{% endif %}"
+    >
+        <i class="bi bi-check2-square"></i>
+        <span class="wh-nav-label">Tasks &amp; Approvals</span>
+    </a>
+    <a
+        href="{% url 'reports:home' %}"
+        class="wh-nav-link {% if active_nav == 'reports' %}active{% endif %}"
+    >
+        <i class="bi bi-bar-chart-line"></i>
+        <span class="wh-nav-label">Reports &amp; Analytics</span>
+    </a>
+    <a
+        href="{% url 'content:calendar' %}"
+        class="wh-nav-link {% if active_nav == 'calendar' %}active{% endif %}"
+    >
+        <i class="bi bi-calendar3-week"></i>
+        <span class="wh-nav-label">Content Calendar</span>
+    </a>
+    <a
+        href="{% url 'content:file_list' %}"
+        class="wh-nav-link {% if active_nav == 'files' %}active{% endif %}"
+    >
+        <i class="bi bi-folder-symlink"></i>
+        <span class="wh-nav-label">File Library</span>
+    </a>
+
+    <div class="wh-nav-section-label">Account</div>
+    <a
+        href="{% url 'accounts:profile' %}"
+        class="wh-nav-link {% if active_nav == 'profile' %}active{% endif %}"
+    >
+        <i class="bi bi-person-badge"></i>
+        <span class="wh-nav-label">My Profile</span>
+    </a>
+    <a
+        href="{% url 'notifications:list' %}"
+        class="wh-nav-link {% if active_nav == 'notifications' %}active{% endif %}"
+    >
+        <i class="bi bi-bell"></i>
+        <span class="wh-nav-label">Notifications</span>
+    </a>
+    <a
+        href="{% url 'dashboard:ui_states' %}"
+        class="wh-nav-link {% if active_nav == 'ui_states' %}active{% endif %}"
+    >
+        <i class="bi bi-grid-1x2"></i>
+        <span class="wh-nav-label">UI Components</span>
+    </a>
+    {% if user.is_staff %}
+        <a href="{% url 'admin:index' %}" class="wh-nav-link">
+            <i class="bi bi-shield-lock"></i>
+            <span class="wh-nav-label">Django Admin</span>
+        </a>
+    {% endif %}
+</div>

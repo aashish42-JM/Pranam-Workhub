@@ -1,0 +1,128 @@
+{% extends "layouts/app_shell.html" %}
+
+{% block title %}Employee Management{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=page_subtitle badge_text="Admin Only" %}
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-4">
+        {% include "components/stat_card.html" with title="Total Accounts" value=total_count subtitle="Admins & Employees" icon="bi-people" tone="navy" %}
+    </div>
+    <div class="col-sm-4">
+        {% include "components/stat_card.html" with title="Active Accounts" value=active_count subtitle="Can sign in to WorkHub" icon="bi-person-check" tone="success" %}
+    </div>
+    <div class="col-sm-4">
+        {% include "components/stat_card.html" with title="Deactivated" value=inactive_count subtitle="Login blocked" icon="bi-person-slash" tone="danger" %}
+    </div>
+</div>
+
+<div class="wh-card">
+    <div class="wh-card-header">
+        <form method="get" class="d-flex flex-wrap align-items-center gap-2 flex-grow-1">
+            <input
+                type="search"
+                name="q"
+                value="{{ search_query }}"
+                class="form-control form-control-sm"
+                style="max-width: 240px;"
+                placeholder="Search name, username, code..."
+            >
+            <select name="role" class="form-select form-select-sm" style="max-width: 150px;">
+                <option value="">All Roles</option>
+                {% for value, label in role_choices %}
+                    <option value="{{ value }}" {% if selected_role == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <select name="status" class="form-select form-select-sm" style="max-width: 150px;">
+                <option value="">All Statuses</option>
+                <option value="active" {% if selected_status == 'active' %}selected{% endif %}>Active</option>
+                <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>Inactive</option>
+            </select>
+            <button type="submit" class="btn btn-wh-outline btn-sm">Filter</button>
+            {% if search_query or selected_role or selected_status %}
+                <a href="{% url 'accounts:employee_list' %}" class="btn btn-link btn-sm text-decoration-none">Reset</a>
+            {% endif %}
+        </form>
+
+        <a href="{% url 'accounts:employee_create' %}" class="btn btn-wh-primary btn-sm">
+            <i class="bi bi-person-plus me-1"></i>Add Employee
+        </a>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table wh-table align-middle">
+            <thead>
+                <tr>
+                    <th>Employee</th>
+                    <th>Code</th>
+                    <th>Department / Designation</th>
+                    <th>Role</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for member in employees %}
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="wh-avatar wh-avatar-sm">{{ member.initials }}</span>
+                                <div>
+                                    <div class="fw-semibold text-dark">
+                                        <a href="{% url 'accounts:employee_detail' member.pk %}" class="text-decoration-none text-dark">
+                                            {{ member.get_full_name|default:member.username }}
+                                        </a>
+                                    </div>
+                                    <div class="text-muted small">{{ member.email|default:member.username }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="tabular-nums text-muted">{{ member.profile.employee_code|default:"—" }}</td>
+                        <td>
+                            <div>{{ member.designation|default:"—" }}</div>
+                            <div class="text-muted small">{{ member.profile.department|default:"—" }}</div>
+                        </td>
+                        <td>
+                            <span class="badge bg-primary-subtle text-primary">{{ member.get_role_display }}</span>
+                        </td>
+                        <td>
+                            {% if member.is_active %}
+                                {% include "components/status_badge.html" with status_key="approved" label="Active" %}
+                            {% else %}
+                                {% include "components/status_badge.html" with status_key="revision" label="Inactive" %}
+                            {% endif %}
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a href="{% url 'accounts:employee_detail' member.pk %}" class="btn btn-wh-outline btn-sm">
+                                View
+                            </a>
+                            <a href="{% url 'accounts:employee_update' member.pk %}" class="btn btn-wh-outline btn-sm">
+                                Edit
+                            </a>
+                            {% if member.pk != request.user.pk %}
+                                <form method="post" action="{% url 'accounts:employee_toggle_active' member.pk %}" class="d-inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="next" value="list">
+                                    {% if member.is_active %}
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Deactivate</button>
+                                    {% else %}
+                                        <button type="submit" class="btn btn-outline-success btn-sm">Activate</button>
+                                    {% endif %}
+                                </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="6" class="p-4">
+                            {% include "components/empty_state.html" with icon="bi-people" title="No Employees Match" message="Try clearing your filters or create a new employee account." %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

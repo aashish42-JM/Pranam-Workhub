@@ -1,0 +1,61 @@
+<div class="dropdown">
+    <button
+        class="wh-icon-btn"
+        type="button"
+        id="notificationDropdownBtn"
+        data-bs-toggle="dropdown"
+        data-bs-auto-close="outside"
+        aria-expanded="false"
+        aria-label="Notifications"
+    >
+        <i class="bi bi-bell"></i>
+        {% if notifications.unread_count %}
+            <span class="wh-unread-dot" aria-hidden="true"></span>
+        {% endif %}
+    </button>
+
+    <div class="dropdown-menu dropdown-menu-end wh-notification-menu" aria-labelledby="notificationDropdownBtn">
+        <div class="d-flex align-items-center justify-content-between px-3 py-2 border-bottom bg-light">
+            <div class="fw-semibold small text-dark">
+                Notifications
+                {% if notifications.unread_count %}
+                    <span class="badge rounded-pill text-bg-primary ms-1">{{ notifications.unread_count }} new</span>
+                {% endif %}
+            </div>
+            <a href="{% url 'notifications:list' %}" class="small text-decoration-none">History</a>
+        </div>
+
+        <div style="max-height: 320px; overflow-y: auto;">
+            {% if notifications.items %}
+                {% for item in notifications.items %}
+                    <a href="{% url 'notifications:list' %}" class="wh-notification-item text-decoration-none {% if not item.is_read %}unread{% endif %}">
+                        <div class="d-flex align-items-start gap-2">
+                            <span class="wh-stat-icon wh-tone-primary" style="width: 32px; height: 32px; font-size: 0.9rem;">
+                                <i class="bi bi-bell"></i>
+                            </span>
+                            <div class="min-w-0 flex-grow-1">
+                                <div class="d-flex justify-content-between align-items-start gap-2">
+                                    <span class="fw-semibold small text-dark">{{ item.title }}</span>
+                                    {% if not item.is_read %}
+                                        <span class="badge bg-primary rounded-circle p-1" title="Unread"></span>
+                                    {% endif %}
+                                </div>
+                                <p class="text-muted mb-1" style="font-size: 0.78rem;">{{ item.message }}</p>
+                                <span class="text-secondary" style="font-size: 0.7rem;">{{ item.created_at|timesince }} ago</span>
+                            </div>
+                        </div>
+                    </a>
+                {% endfor %}
+            {% else %}
+                <div class="p-4 text-center text-muted small">
+                    <i class="bi bi-bell-slash d-block fs-4 mb-1"></i>
+                    You are all caught up.
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="px-3 py-2 bg-light border-top text-center">
+            <a href="{% url 'notifications:list' %}" class="small text-decoration-none">Open notification center</a>
+        </div>
+    </div>
+</div>

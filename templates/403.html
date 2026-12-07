@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}Access Denied{% endblock %}
+{% block body_class %}bg-light d-flex align-items-center min-vh-100{% endblock %}
+
+{% block body %}
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-md-7 col-lg-5">
+            <div class="wh-card p-4 p-md-5 text-center">
+                <span class="wh-stat-icon wh-tone-danger mx-auto mb-3" style="width: 56px; height: 56px; font-size: 1.5rem;">
+                    <i class="bi bi-shield-exclamation"></i>
+                </span>
+                <h1 class="h4 fw-bold text-dark mb-2">403 &mdash; Access Restricted</h1>
+                <p class="text-muted small mb-4">
+                    You do not have permission to view this page. Admin-only operations require an authorized Admin account.
+                </p>
+                <a href="{% url 'dashboard:home' %}" class="btn btn-wh-primary btn-sm">
+                    <i class="bi bi-arrow-left me-1"></i>Return to My Dashboard
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

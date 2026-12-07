@@ -1,0 +1,39 @@
+{% extends "layouts/app_shell.html" %}
+
+{% block title %}File Library{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=page_subtitle %}
+<div class="wh-card">
+    <div class="wh-card-header">
+        <form method="get" class="d-flex flex-wrap gap-2 flex-grow-1">
+            <input type="search" name="q" value="{{ search_query }}" class="form-control form-control-sm" style="max-width:230px" placeholder="Search files or tasks...">
+            <select name="kind" class="form-select form-select-sm" style="max-width:180px">
+                <option value="">All File Types</option>
+                {% for value,label in kind_choices %}<option value="{{ value }}" {% if selected_kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+            <button class="btn btn-wh-outline btn-sm">Filter</button>
+        </form>
+        {% if user.is_admin %}<a href="{% url 'content:file_upload' %}" class="btn btn-wh-primary btn-sm"><i class="bi bi-upload me-1"></i>Upload File</a>{% endif %}
+    </div>
+    <div class="table-responsive">
+        <table class="table wh-table align-middle">
+            <thead><tr><th>File</th><th>Client / Project</th><th>Task</th><th>Version</th><th>Uploaded</th><th class="text-end">Actions</th></tr></thead>
+            <tbody>
+            {% for managed_file in files %}
+                <tr>
+                    <td><a href="{% url 'content:file_detail' managed_file.pk %}" class="fw-semibold text-dark text-decoration-none">{{ managed_file.title }}</a><div class="text-muted small">{{ managed_file.original_name }} · {{ managed_file.size|filesizeformat }}</div></td>
+                    <td><div>{{ managed_file.client.name }}</div><div class="text-muted small">{{ managed_file.project.name|default:"No project" }}</div></td>
+                    <td>{% if managed_file.task %}<a href="{% url 'tasks:task_detail' managed_file.task.pk %}">{{ managed_file.task.title }}</a>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+                    <td><span class="badge bg-primary-subtle text-primary">v{{ managed_file.version }}</span></td>
+                    <td class="small"><div>{{ managed_file.uploaded_by.get_full_name|default:managed_file.uploaded_by.username }}</div><div class="text-muted">{{ managed_file.created_at|date:"M d, Y" }}</div></td>
+                    <td class="text-end"><a href="{% url 'content:file_download' managed_file.pk %}" class="btn btn-wh-outline btn-sm"><i class="bi bi-download me-1"></i>Download</a></td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6" class="p-4">{% include "components/empty_state.html" with icon="bi-folder-symlink" title="No Files Found" message="Upload a file or adjust the current filters." %}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

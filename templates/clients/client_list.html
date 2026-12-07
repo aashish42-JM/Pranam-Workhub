@@ -1,0 +1,146 @@
+{% extends "layouts/app_shell.html" %}
+
+{% block title %}Clients{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=page_subtitle %}
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4">
+    <div class="{% if user.is_admin %}col-sm-4{% else %}col-sm-6{% endif %}">
+        {% include "components/stat_card.html" with title="Visible Clients" value=total_clients subtitle="Client organizations" icon="bi-buildings" tone="navy" %}
+    </div>
+    <div class="{% if user.is_admin %}col-sm-4{% else %}col-sm-6{% endif %}">
+        {% include "components/stat_card.html" with title="Active Clients" value=active_clients subtitle="Currently serviced" icon="bi-check-circle" tone="success" %}
+    </div>
+    {% if user.is_admin %}
+        <div class="col-sm-4">
+            {% include "components/stat_card.html" with title="Inactive Clients" value=inactive_clients subtitle="Archived / paused" icon="bi-pause-circle" tone="danger" %}
+        </div>
+    {% endif %}
+</div>
+
+<div class="wh-card">
+    <div class="wh-card-header">
+        <form method="get" class="d-flex flex-wrap align-items-center gap-2 flex-grow-1">
+            <input
+                type="search"
+                name="q"
+                value="{{ search_query }}"
+                class="form-control form-control-sm"
+                style="max-width: 240px;"
+                placeholder="Search client, contact, email..."
+            >
+            <select name="industry" class="form-select form-select-sm" style="max-width: 170px;">
+                <option value="">All Industries</option>
+                {% for item in industries %}
+                    <option value="{{ item }}" {% if selected_industry == item %}selected{% endif %}>{{ item }}</option>
+                {% endfor %}
+            </select>
+            {% if user.is_admin %}
+                <select name="status" class="form-select form-select-sm" style="max-width: 150px;">
+                    <option value="">All Statuses</option>
+                    <option value="active" {% if selected_status == 'active' %}selected{% endif %}>Active</option>
+                    <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>Inactive</option>
+                </select>
+            {% endif %}
+            <button type="submit" class="btn btn-wh-outline btn-sm">Filter</button>
+            {% if search_query or selected_industry or selected_status %}
+                <a href="{% url 'clients:client_list' %}" class="btn btn-link btn-sm text-decoration-none">Reset</a>
+            {% endif %}
+        </form>
+
+        {% if user.is_admin %}
+            <a href="{% url 'clients:client_create' %}" class="btn btn-wh-primary btn-sm">
+                <i class="bi bi-plus-lg me-1"></i>Add Client
+            </a>
+        {% endif %}
+    </div>
+
+    <div class="table-responsive">
+        <table class="table wh-table align-middle">
+            <thead>
+                <tr>
+                    <th>Client</th>
+                    <th>Primary Contact</th>
+                    <th>Projects</th>
+                    <th>Brand Assets</th>
+                    <th>Status</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for client in clients %}
+                    <tr>
+                        <td>
+                            <div class="d-flex align-items-center gap-3">
+                                {% if client.logo %}
+                                    <img
+                                        src="{% url 'clients:client_logo' client.pk %}"
+                                        alt="{{ client.name }}"
+                                        class="rounded border object-fit-cover flex-shrink-0"
+                                        width="40"
+                                        height="40"
+                                    >
+                                {% else %}
+                                    <span class="wh-avatar flex-shrink-0" style="width: 40px; height: 40px;">
+                                        {{ client.initials }}
+                                    </span>
+                                {% endif %}
+                                <div>
+                                    <div class="fw-semibold text-dark">
+                                        <a href="{% url 'clients:client_detail' client.pk %}" class="text-decoration-none text-dark">
+                                            {{ client.name }}
+                                        </a>
+                                    </div>
+                                    <div class="text-muted small">{{ client.industry|default:"General Services" }}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td>
+                            <div class="fw-medium">{{ client.contact_person }}</div>
+                            <div class="text-muted small">
+                                {{ client.phone }}{% if client.email %} &bull; {{ client.email }}{% endif %}
+                            </div>
+                        </td>
+                        <td class="tabular-nums fw-semibold">{{ client.project_count }}</td>
+                        <td class="tabular-nums text-muted">{{ client.asset_count }}</td>
+                        <td>
+                            {% if client.is_active %}
+                                {% include "components/status_badge.html" with status_key="approved" label="Active" %}
+                            {% else %}
+                                {% include "components/status_badge.html" with status_key="revision" label="Inactive" %}
+                            {% endif %}
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a href="{% url 'clients:client_detail' client.pk %}" class="btn btn-wh-outline btn-sm">
+                                View
+                            </a>
+                            {% if user.is_admin %}
+                                <a href="{% url 'clients:client_update' client.pk %}" class="btn btn-wh-outline btn-sm">
+                                    Edit
+                                </a>
+                                <form method="post" action="{% url 'clients:client_toggle_active' client.pk %}" class="d-inline">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="next" value="list">
+                                    {% if client.is_active %}
+                                        <button type="submit" class="btn btn-outline-danger btn-sm">Deactivate</button>
+                                    {% else %}
+                                        <button type="submit" class="btn btn-outline-success btn-sm">Activate</button>
+                                    {% endif %}
+                                </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="6" class="p-4">
+                            {% include "components/empty_state.html" with icon="bi-buildings" title="No Clients Found" message="No matching clients were found. Adjust your search filters or add a new client." %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

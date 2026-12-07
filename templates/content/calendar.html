@@ -1,0 +1,60 @@
+{% extends "layouts/app_shell.html" %}
+
+{% block title %}Content Calendar{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=page_subtitle %}
+
+<div class="wh-card mb-3">
+    <div class="wh-card-header flex-wrap">
+        <div class="d-flex align-items-center gap-2">
+            <a href="{% url 'content:calendar' %}?view={{ view_mode }}&month={{ prev_anchor|date:'Y-m' }}" class="btn btn-wh-outline btn-sm" aria-label="Previous"><i class="bi bi-chevron-left"></i></a>
+            <h2 class="h6 fw-bold mb-0 text-nowrap">
+                {% if view_mode == 'week' %}{{ day_items.0.date|date:"M d" }} – {{ day_items.6.date|date:"M d, Y" }}{% else %}{{ anchor|date:"F Y" }}{% endif %}
+            </h2>
+            <a href="{% url 'content:calendar' %}?view={{ view_mode }}&month={{ next_anchor|date:'Y-m' }}" class="btn btn-wh-outline btn-sm" aria-label="Next"><i class="bi bi-chevron-right"></i></a>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'content:calendar' %}?view=month&month={{ month_value }}" class="btn {% if view_mode == 'month' %}btn-wh-primary{% else %}btn-wh-outline{% endif %} btn-sm">Month</a>
+            <a href="{% url 'content:calendar' %}?view=week&month={{ month_value }}" class="btn {% if view_mode == 'week' %}btn-wh-primary{% else %}btn-wh-outline{% endif %} btn-sm">Week</a>
+            {% if user.is_admin %}<a href="{% url 'content:calendar_create' %}" class="btn btn-wh-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>New Content</a>{% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="wh-calendar {% if view_mode == 'week' %}wh-calendar-week{% endif %}">
+    {% if view_mode == 'month' %}
+        <div class="wh-calendar-weekdays">
+            <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div>
+        </div>
+    {% endif %}
+    <div class="wh-calendar-grid">
+        {% for day in day_items %}
+            <div class="wh-calendar-day {% if day.date.month != anchor.month and view_mode == 'month' %}other-month{% endif %}">
+                <div class="wh-calendar-day-header">
+                    <span class="fw-semibold">{{ day.date|date:"d" }}</span>
+                    {% if view_mode == 'week' %}<span class="text-muted small">{{ day.date|date:"D" }}</span>{% endif %}
+                </div>
+                <div class="wh-calendar-items">
+                    {% for item in day.items %}
+                        {% if user.is_admin %}<a href="{% url 'content:calendar_update' item.pk %}" class="wh-calendar-item text-decoration-none">{% else %}<div class="wh-calendar-item">{% endif %}
+                            <div class="small fw-semibold text-truncate">{{ item.title }}</div>
+                            <div class="d-flex justify-content-between gap-1 mt-1">
+                                <span class="small text-muted">{{ item.get_platform_display }}</span>
+                                {% if item.production_status == 'APPROVED' %}
+                                    <span class="badge bg-success-subtle text-success">Approved</span>
+                                {% else %}
+                                    <span class="badge bg-warning-subtle text-warning-emphasis">{{ item.get_production_status_display }}</span>
+                                {% endif %}
+                            </div>
+                            {% if item.publishing_status == 'PUBLISHED' %}<div class="small text-success mt-1">Published</div>{% elif item.publication_date %}<div class="small text-primary mt-1">{{ item.get_publishing_status_display }}</div>{% endif %}
+                        {% if user.is_admin %}</a>{% else %}</div>{% endif %}
+                    {% empty %}
+                        {% if view_mode == 'week' %}<div class="text-muted small mt-2">No scheduled content</div>{% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

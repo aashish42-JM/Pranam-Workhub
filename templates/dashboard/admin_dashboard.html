@@ -1,0 +1,229 @@
+{% extends "layouts/app_shell.html" %}
+
+{% block title %}Admin Dashboard{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=page_subtitle badge_text="Admin Authority" %}
+
+<!-- KPI Summary Cards -->
+<div class="row g-3 mb-4">
+    {% for card in kpi_cards %}
+        <div class="col-sm-6 col-xl-3">
+            {% include "components/stat_card.html" with title=card.title value=card.value subtitle=card.subtitle icon=card.icon tone=card.tone %}
+        </div>
+    {% endfor %}
+</div>
+
+<div class="wh-card mb-4">
+    <div class="wh-card-header">
+        <div><h2 class="h6 fw-bold mb-0">Pending Leave Requests</h2><div class="text-muted small">Employee leave requests awaiting your decision</div></div>
+        <a href="{% url 'leave:list' %}" class="btn btn-wh-outline btn-sm">{{ pending_leave_count }} pending · Review</a>
+    </div>
+    <div class="table-responsive">
+        <table class="table wh-table align-middle mb-0">
+            <thead><tr><th>Employee</th><th>Type</th><th>Dates</th><th>Submitted</th></tr></thead>
+            <tbody>
+                {% for request in pending_leave_requests %}
+                <tr>
+                    <td>{{ request.employee.get_full_name|default:request.employee.username }}</td>
+                    <td>{{ request.get_leave_type_display }}</td>
+                    <td>{{ request.start_date|date:"M d, Y" }} – {{ request.end_date|date:"M d, Y" }}</td>
+                    <td>{{ request.created_at|date:"M d, Y" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="p-4 text-muted">No leave requests are waiting for review.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Pending Admin Approval Queue -->
+    <div class="col-xl-8">
+        <div class="wh-card h-100">
+            <div class="wh-card-header">
+                <div>
+                    <h2 class="h6 fw-bold mb-0">Pending Admin Approvals (Sample)</h2>
+                    <div class="text-muted small">Only an authorized Admin can approve submitted deliverables</div>
+                </div>
+                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                    {{ approval_queue|length }} awaiting action
+                </span>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table wh-table align-middle">
+                    <thead>
+                        <tr>
+                            <th>Deliverable / Task</th>
+                            <th>Client</th>
+                            <th>Assignee</th>
+                            <th>Status</th>
+                            <th>Due</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in approval_queue %}
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold text-dark">{{ item.title }}</div>
+                                    <div class="text-muted small">{{ item.service }}</div>
+                                </td>
+                                <td class="text-nowrap">{{ item.client }}</td>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="wh-avatar wh-avatar-sm">{{ item.initials }}</span>
+                                        <span class="text-nowrap">{{ item.assignee }}</span>
+                                    </div>
+                                </td>
+                                <td>
+                                    {% include "components/status_badge.html" with status_key=item.status_key label=item.status %}
+                                </td>
+                                <td class="text-muted tabular-nums text-nowrap">{{ item.due_date }}</td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="5" class="p-4">
+                                    {% include "components/empty_state.html" with icon="bi-patch-check" title="Approval Queue Clear" message="All submitted deliverables have been reviewed." %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Workflow Distribution Chart -->
+    <div class="col-xl-4">
+        <div class="wh-card h-100">
+            <div class="wh-card-header">
+                <div>
+                    <h2 class="h6 fw-bold mb-0">Task Workflow Distribution</h2>
+                    <div class="text-muted small">Assigned through Completed</div>
+                </div>
+                <span class="small text-muted">Sample data</span>
+            </div>
+            <div class="wh-card-body d-flex flex-column justify-content-center">
+                <div style="position: relative; height: 260px;">
+                    <canvas id="adminWorkflowChart" aria-label="Task Workflow Distribution Chart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Live Active Team Roster from PostgreSQL -->
+    <div class="col-12">
+        <div class="wh-card">
+            <div class="wh-card-header">
+                <div>
+                    <h2 class="h6 fw-bold mb-0">Active Team Directory</h2>
+                    <div class="text-muted small">Live employee and admin accounts stored in PostgreSQL</div>
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{% url 'accounts:employee_create' %}" class="btn btn-wh-primary btn-sm">
+                        <i class="bi bi-person-plus me-1"></i>Add Employee
+                    </a>
+                    <a href="{% url 'accounts:employee_list' %}" class="btn btn-wh-outline btn-sm">
+                        Manage All
+                    </a>
+                </div>
+            </div>
+            <div class="table-responsive">
+                <table class="table wh-table align-middle">
+                    <thead>
+                        <tr>
+                            <th>Team Member</th>
+                            <th>Designation</th>
+                            <th>Department</th>
+                            <th>Role</th>
+                            <th>Status</th>
+                            <th class="text-end">Profile</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for member in team_roster %}
+                            <tr>
+                                <td>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <span class="wh-avatar wh-avatar-sm">{{ member.initials }}</span>
+                                        <span class="fw-semibold">{{ member.name }}</span>
+                                    </div>
+                                </td>
+                                <td class="text-muted">{{ member.designation }}</td>
+                                <td class="text-muted">{{ member.department }}</td>
+                                <td><span class="badge bg-primary-subtle text-primary">{{ member.role_label }}</span></td>
+                                <td>
+                                    {% include "components/status_badge.html" with status_key=member.status_key label=member.status_label %}
+                                </td>
+                                <td class="text-end">
+                                    <a href="{% url 'accounts:employee_detail' member.pk %}" class="btn btn-wh-outline btn-sm">
+                                        View
+                                    </a>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="6" class="p-4">
+                                    {% include "components/empty_state.html" with icon="bi-people" title="No Active Users" message="Create your first employee account to begin assigning tasks." %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+{{ workflow_chart_data|json_script:"workflow-chart-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const dataNode = document.getElementById("workflow-chart-data");
+    const canvas = document.getElementById("adminWorkflowChart");
+    if (!dataNode || !canvas || typeof Chart === "undefined") return;
+
+    const chartData = JSON.parse(dataNode.textContent);
+    new Chart(canvas, {
+        type: "doughnut",
+        data: {
+            labels: chartData.labels,
+            datasets: [{
+                data: chartData.counts,
+                backgroundColor: [
+                    "#94a3b8",
+                    "#2563eb",
+                    "#7c3aed",
+                    "#d97706",
+                    "#dc2626",
+                    "#16a34a",
+                    "#0f2342"
+                ],
+                borderWidth: 2,
+                borderColor: "#ffffff"
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: "64%",
+            plugins: {
+                legend: {
+                    position: "bottom",
+                    labels: {
+                        boxWidth: 10,
+                        padding: 12,
+                        font: { size: 11 }
+                    }
+                }
+            }
+        }
+    });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,128 @@
+{% extends "layouts/app_shell.html" %}
+
+{% block title %}{{ task.title }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between gap-3 mb-4">
+    <div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <h1 class="h4 fw-bold mb-0">{{ task.title }}</h1>
+            {% include "components/status_badge.html" with status_key=task.status_badge_key label=task.get_status_display %}
+            {% if task.is_overdue %}<span class="badge bg-danger">Overdue</span>{% elif task.is_due_soon %}<span class="badge bg-warning text-dark">Due Soon</span>{% endif %}
+        </div>
+        <p class="text-muted small mb-0 mt-1">{{ task.client.name }} · {{ task.project.name }}</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'tasks:task_list' %}" class="btn btn-wh-outline btn-sm">All Tasks</a>
+        {% if user.is_admin %}<a href="{% url 'tasks:task_update' task.pk %}" class="btn btn-wh-primary btn-sm">Edit / Reassign</a>{% endif %}
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="wh-card mb-4">
+            <div class="wh-card-header"><h2 class="h6 fw-bold mb-0">Task Details</h2><span class="badge {% if task.priority == 'URGENT' %}bg-danger{% elif task.priority == 'HIGH' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">{{ task.get_priority_display }} Priority</span></div>
+            <div class="wh-card-body">
+                <p style="white-space:pre-line">{{ task.description }}</p>
+                <div class="row g-3 border-top pt-3 small">
+                    <div class="col-6 col-md-3"><div class="text-muted">Category</div><div class="fw-semibold">{{ task.get_category_display }}</div></div>
+                    <div class="col-6 col-md-3"><div class="text-muted">Start Date</div><div class="fw-semibold">{{ task.start_date|date:"M d, Y" }}</div></div>
+                    <div class="col-6 col-md-3"><div class="text-muted">Deadline</div><div class="fw-semibold">{{ task.deadline|date:"M d, Y" }}</div></div>
+                    <div class="col-6 col-md-3"><div class="text-muted">Estimated</div><div class="fw-semibold">{{ task.estimated_hours }} hours</div></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="wh-card mb-4">
+            <div class="wh-card-header"><h2 class="h6 fw-bold mb-0">Team Progress</h2></div>
+            <div class="wh-card-body">
+                {% for assignment in assignments %}
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small mb-1"><strong>{{ assignment.employee.get_full_name|default:assignment.employee.username }}</strong><span>{{ assignment.progress }}% · {{ assignment.get_status_display }}</span></div>
+                        <div class="progress" style="height:8px"><div class="progress-bar" style="width:{{ assignment.progress }}%"></div></div>
+                    </div>
+                {% empty %}<span class="text-muted">No assignees.</span>{% endfor %}
+            </div>
+        </div>
+
+        <div class="wh-card mb-4">
+            <div class="wh-card-header"><h2 class="h6 fw-bold mb-0">Comments</h2></div>
+            <div class="wh-card-body">
+                {% for comment in comments %}
+                    <div class="border-bottom pb-3 mb-3">
+                        <div class="small fw-semibold">{{ comment.author.get_full_name|default:comment.author.username }}</div>
+                        <div class="text-muted small mb-1">{{ comment.created_at|date:"M d, Y H:i" }}</div>
+                        <div style="white-space:pre-line">{{ comment.body }}</div>
+                    </div>
+                {% empty %}<div class="text-muted small mb-3">No comments yet.</div>{% endfor %}
+                <form method="post" action="{% url 'tasks:task_comment' task.pk %}" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <textarea name="body" class="form-control mb-2" rows="3" placeholder="Write a comment..." required></textarea>
+                    <input type="file" name="file" class="form-control form-control-sm mb-2">
+                    <button type="submit" class="btn btn-wh-primary btn-sm">Add Comment</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        {% if not user.is_admin and own_assignment %}
+        <div class="wh-card mb-4">
+            <div class="wh-card-header"><h2 class="h6 fw-bold mb-0">Your Work</h2></div>
+            <div class="wh-card-body">
+                {% if not own_assignment.started_at %}
+                    <form method="post" action="{% url 'tasks:task_start' task.pk %}" class="mb-3">{% csrf_token %}<button class="btn btn-wh-primary w-100">Start Working</button></form>
+                {% endif %}
+                <form method="post" action="{% url 'tasks:task_progress' task.pk %}" class="mb-3">{% csrf_token %}
+                    <label class="form-label small">Progress: {{ own_assignment.progress }}%</label>
+                    <input type="range" name="progress" min="0" max="100" value="{{ own_assignment.progress }}" class="form-range" oninput="this.previousElementSibling.innerText='Progress: '+this.value+'%'">
+                    <button class="btn btn-wh-outline btn-sm w-100">Update Progress</button>
+                </form>
+                <form method="post" action="{% url 'tasks:task_submit' task.pk %}" enctype="multipart/form-data">{% csrf_token %}
+                    <label class="form-label small fw-semibold">Deliverable</label>
+                    <input type="file" name="deliverable" class="form-control form-control-sm mb-2" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.zip,.mp4,.mov,.webm,.mp3,.wav" required>
+                    <button class="btn btn-success btn-sm w-100">Submit for Review</button>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+
+        {% if user.is_admin %}
+        <div class="wh-card mb-4">
+            <div class="wh-card-header"><h2 class="h6 fw-bold mb-0">Admin Review</h2></div>
+            <div class="wh-card-body d-flex flex-column gap-2">
+                {% if task.status == 'SUBMITTED_FOR_REVIEW' %}
+                    <form method="post" action="{% url 'tasks:task_review' task.pk %}">{% csrf_token %}<button class="btn btn-wh-primary w-100">Start Review</button></form>
+                {% endif %}
+                {% if task.status == 'UNDER_REVIEW' or task.status == 'SUBMITTED_FOR_REVIEW' %}
+                    <form method="post" action="{% url 'tasks:task_approve' task.pk %}" class="mb-1">{% csrf_token %}<input name="note" class="form-control form-control-sm mb-2" placeholder="Optional approval note"><button class="btn btn-success w-100">Approve & Complete</button></form>
+                    <form method="post" action="{% url 'tasks:task_revision' task.pk %}">{% csrf_token %}<textarea name="reason" class="form-control form-control-sm mb-2" rows="3" placeholder="Revision request reason" required></textarea><button class="btn btn-danger w-100">Request Revision</button></form>
+                {% endif %}
+            </div>
+        </div>
+        <div class="wh-card mb-4">
+            <div class="wh-card-header"><h2 class="h6 fw-bold mb-0">Reference Files</h2></div>
+            <div class="wh-card-body">
+                {% for file in references %}<a href="{% url 'tasks:attachment_download' file.pk %}" class="d-block text-truncate mb-2">{{ file.original_name|default:file.file.name }}</a>{% empty %}<div class="text-muted small mb-3">No reference files.</div>{% endfor %}
+                <form method="post" action="{% url 'tasks:task_upload_reference' task.pk %}" enctype="multipart/form-data">{% csrf_token %}<input type="file" name="file" class="form-control form-control-sm mb-2" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.csv,.txt,.zip,.mp4,.mov,.webm,.mp3,.wav" required><button class="btn btn-wh-outline btn-sm w-100">Upload Reference</button></form>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="wh-card mb-4">
+            <div class="wh-card-header"><h2 class="h6 fw-bold mb-0">Deliverables</h2></div>
+            <div class="wh-card-body">
+                {% for file in deliverables %}<a href="{% url 'tasks:attachment_download' file.pk %}" class="d-block text-truncate mb-2">{{ file.original_name|default:file.file.name }}</a>{% empty %}<div class="text-muted small">No deliverables uploaded.</div>{% endfor %}
+            </div>
+        </div>
+
+        <div class="wh-card">
+            <div class="wh-card-header"><h2 class="h6 fw-bold mb-0">Revision & Status History</h2></div>
+            <div class="wh-card-body small">
+                {% for history in status_history %}<div class="mb-2"><strong>{{ history.get_to_status_display|default:history.to_status }}</strong><div class="text-muted">{{ history.created_at|date:"M d, Y H:i" }}{% if history.note %} · {{ history.note }}{% endif %}</div></div>{% empty %}<span class="text-muted">No status history.</span>{% endfor %}
+                {% for history in reassignment_history %}<div class="border-top mt-2 pt-2"><strong>Reassignment</strong><div class="text-muted">{{ history.from_employee|default:"Unassigned" }} → {{ history.to_employee|default:"Unassigned" }} · {{ history.created_at|date:"M d, Y" }}</div></div>{% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

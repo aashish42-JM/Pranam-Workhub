@@ -1,0 +1,27 @@
+{% extends "layouts/app_shell.html" %}
+
+{% block title %}Request Leave{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=page_subtitle %}
+<div class="wh-card">
+    <form method="post" enctype="multipart/form-data" class="wh-card-body">
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+        <div class="row g-3">
+            {% for field in form %}
+                <div class="{% if field.name == 'reason' or field.name == 'attachment' %}col-12{% else %}col-md-6{% endif %}">
+                    <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                    {% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+                </div>
+            {% endfor %}
+        </div>
+        <div class="d-flex gap-2 mt-4">
+            <button type="submit" class="btn btn-wh-primary">Submit Request</button>
+            <a href="{% url 'leave:list' %}" class="btn btn-wh-outline">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

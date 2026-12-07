@@ -1,0 +1,78 @@
+{% extends "layouts/app_shell.html" %}
+
+{% block title %}UI Components & States{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=page_subtitle badge_text="Design System" %}
+
+<div class="row g-4">
+    <!-- Reusable Workflow Badges & Buttons -->
+    <div class="col-lg-6">
+        <div class="wh-card h-100">
+            <div class="wh-card-header">
+                <h2 class="h6 fw-bold mb-0">Workflow Status Badges</h2>
+                <span class="small text-muted">components/status_badge.html</span>
+            </div>
+            <div class="wh-card-body">
+                <p class="small text-muted mb-3">
+                    Standardized badges representing every stage of Pranam WorkHub's task lifecycle:
+                </p>
+                <div class="d-flex flex-wrap gap-2 mb-4">
+                    {% for label, key in workflow_badges %}
+                        {% include "components/status_badge.html" with status_key=key label=label %}
+                    {% endfor %}
+                </div>
+
+                <h3 class="h6 fw-bold mb-2 pt-3 border-top">Button System</h3>
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" class="btn btn-wh-primary btn-sm">Primary Action</button>
+                    <button type="button" class="btn btn-wh-navy btn-sm">Navy Action</button>
+                    <button type="button" class="btn btn-wh-outline btn-sm">Outline Action</button>
+                    <button type="button" class="btn btn-wh-primary btn-sm" disabled>Disabled State</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Error, Warning, and Info Banners -->
+    <div class="col-lg-6">
+        <div class="wh-card h-100">
+            <div class="wh-card-header">
+                <h2 class="h6 fw-bold mb-0">Error &amp; Alert Messages</h2>
+                <span class="small text-muted">components/alert_banner.html</span>
+            </div>
+            <div class="wh-card-body d-flex flex-column gap-3">
+                {% include "components/alert_banner.html" with variant="danger" title="Validation Error" message="Deliverable upload failed: file size exceeds the allowed limit or format is unsupported." %}
+                {% include "components/alert_banner.html" with variant="warning" title="Permission Restriction" message="Only an authorized Admin can approve a task." %}
+                {% include "components/alert_banner.html" with variant="success" title="Saved Successfully" message="Profile and task status changes have been recorded." %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Empty State -->
+    <div class="col-lg-6">
+        <div class="wh-card h-100">
+            <div class="wh-card-header">
+                <h2 class="h6 fw-bold mb-0">Empty State Component</h2>
+                <span class="small text-muted">components/empty_state.html</span>
+            </div>
+            <div class="wh-card-body">
+                {% include "components/empty_state.html" with icon="bi-folder2-open" title="No Deliverables Uploaded Yet" message="Once an employee uploads a video cut, design file, or script draft, it will appear here for Admin review." %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading State -->
+    <div class="col-lg-6">
+        <div class="wh-card h-100">
+            <div class="wh-card-header">
+                <h2 class="h6 fw-bold mb-0">Loading State Component</h2>
+                <span class="small text-muted">components/loading_state.html</span>
+            </div>
+            <div class="wh-card-body">
+                {% include "components/loading_state.html" with label="Fetching task revision history..." %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

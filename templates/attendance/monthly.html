@@ -1,0 +1,40 @@
+{% extends "layouts/app_shell.html" %}
+
+{% block title %}Monthly Attendance Report{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=page_subtitle %}
+<div class="wh-card">
+    <div class="wh-card-header flex-wrap">
+        <div class="d-flex align-items-center gap-2">
+            <a href="{% url 'attendance:monthly' %}?month={{ previous_month }}" class="btn btn-wh-outline btn-sm">Previous</a>
+            <h2 class="h6 fw-bold mb-0">{{ month_start|date:"F Y" }}</h2>
+            <a href="{% url 'attendance:monthly' %}?month={{ next_month }}" class="btn btn-wh-outline btn-sm">Next</a>
+        </div>
+        <form method="get" class="d-flex gap-2"><input class="form-control form-control-sm" type="month" name="month" value="{{ month_value }}"><button class="btn btn-wh-outline btn-sm">Go</button></form>
+    </div>
+    <div class="table-responsive">
+        <table class="table wh-table align-middle mb-0">
+            <thead><tr><th>Employee</th><th>Present</th><th>Finalized Absent</th><th>On Leave</th><th>Late</th><th>Early Departure</th><th>Incomplete</th><th>Daily Records</th></tr></thead>
+            <tbody>
+                {% for row in report_rows %}
+                    <tr>
+                        <td><div class="fw-semibold">{{ row.employee.get_full_name|default:row.employee.username }}</div><div class="text-muted small">{{ row.employee.designation }}</div></td>
+                        <td><span class="badge bg-success-subtle text-success">{{ row.present }}</span></td>
+                        <td><span class="badge bg-danger-subtle text-danger">{{ row.absent }}</span></td>
+                        <td><span class="badge bg-success-subtle text-success">{{ row.leave }}</span></td>
+                        <td>{{ row.late }}</td><td>{{ row.early }}</td><td>{{ row.incomplete }}</td>
+                        <td>
+                            {% for record in row.records %}
+                                <a href="{% url 'attendance:daily' %}?date={{ record.date|date:'Y-m-d' }}" class="badge {% if record.status == 'ABSENT' %}bg-danger-subtle text-danger{% else %}bg-light text-dark{% endif %} text-decoration-none mb-1" title="{{ record.date|date:'M d' }}: {{ record.duration_display }}">{{ record.date|date:"d" }}</a>
+                            {% empty %}<span class="text-muted small">No records</span>{% endfor %}
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="8" class="p-4 text-muted">No active employees found.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
