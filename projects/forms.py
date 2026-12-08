@@ -62,7 +62,7 @@ class ProjectForm(BootstrapFormMixin, forms.ModelForm):
         self._apply_bootstrap_classes()
         # CheckboxSelectMultiple should not carry form-control on its outer container
         self.fields["assigned_employees"].widget.attrs.pop("class", None)
-        self.fields["name"].widget.attrs.setdefault("placeholder", "e.g., Q1 Reels & Social Retainer")
+        self.fields["name"].widget.attrs.setdefault("placeholder", "Project name")
 
     def clean(self):
         cleaned_data = super().clean()

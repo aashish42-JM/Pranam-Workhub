@@ -54,21 +54,39 @@
     <div class="col-xl-6">
         <div class="wh-card h-100">
             <div class="wh-card-header"><div><h2 class="h6 fw-bold mb-0">Task Status</h2><div class="small text-muted">Counts, not a productivity score</div></div></div>
-            <div class="wh-card-body"><div style="height: 280px"><canvas id="taskStatusChart" aria-label="Task status counts"></canvas></div></div>
+            <div class="wh-card-body">
+                {% if task_status_chart_has_data %}
+                    <div style="height: 280px"><canvas id="taskStatusChart" aria-label="Task status counts"></canvas></div>
+                {% else %}
+                    {% include "components/empty_state.html" with icon="bi-bar-chart" title="No Task Data" message="Task status reports will appear once tasks are recorded." %}
+                {% endif %}
+            </div>
         </div>
     </div>
     {% if is_admin %}
         <div class="col-xl-6">
             <div class="wh-card h-100">
                 <div class="wh-card-header"><div><h2 class="h6 fw-bold mb-0">Tasks by Client</h2><div class="small text-muted">Top 10 clients by task count</div></div></div>
-                <div class="wh-card-body"><div style="height: 280px"><canvas id="clientTaskChart" aria-label="Task counts by client"></canvas></div></div>
+                <div class="wh-card-body">
+                    {% if client_chart_has_data %}
+                        <div style="height: 280px"><canvas id="clientTaskChart" aria-label="Task counts by client"></canvas></div>
+                    {% else %}
+                        {% include "components/empty_state.html" with icon="bi-bar-chart" title="No Client Task Data" message="Client task counts will appear when tasks are recorded." %}
+                    {% endif %}
+                </div>
             </div>
         </div>
     {% endif %}
     <div class="col-12">
         <div class="wh-card">
             <div class="wh-card-header"><div><h2 class="h6 fw-bold mb-0">{% if is_admin %}Recorded Work Hours by Day{% else %}My Recorded Work Hours by Day{% endif %}</h2><div class="small text-muted">Most recent 31 attendance dates with completed check-in/out records</div></div></div>
-            <div class="wh-card-body"><div style="height: 280px"><canvas id="workHoursChart" aria-label="Recorded work hours by day"></canvas></div></div>
+            <div class="wh-card-body">
+                {% if work_hours_chart_has_data %}
+                    <div style="height: 280px"><canvas id="workHoursChart" aria-label="Recorded work hours by day"></canvas></div>
+                {% else %}
+                    {% include "components/empty_state.html" with icon="bi-clock-history" title="No Work-Hour Data" message="Recorded check-in/out hours will appear here once available." %}
+                {% endif %}
+            </div>
         </div>
     </div>
 </div>

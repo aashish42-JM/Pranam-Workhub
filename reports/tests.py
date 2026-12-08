@@ -60,6 +60,21 @@ class ReportsWorkflowTests(TestCase):
         )
         self.today = today
 
+    def test_empty_reports_use_zero_metrics_and_empty_chart_states(self):
+        self.client.login(username="reports_admin", password="AdminPassword123!")
+        response = self.client.get(reverse("reports:home"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["total_tasks"], 0)
+        self.assertEqual(response.context["completed_count"], 0)
+        self.assertEqual(response.context["work_hours"], 0)
+        self.assertFalse(response.context["task_status_chart_has_data"])
+        self.assertFalse(response.context["client_chart_has_data"])
+        self.assertFalse(response.context["work_hours_chart_has_data"])
+        self.assertContains(response, "No Task Data")
+        self.assertContains(response, "No Client Task Data")
+        self.assertContains(response, "No Work-Hour Data")
+
     def create_task(self, title, *, status, deadline, employee=None, client=None, project=None):
         client = client or self.client_one
         project = project or self.project_one

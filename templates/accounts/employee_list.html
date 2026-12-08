@@ -4,6 +4,10 @@
 
 {% block content %}
 {% include "components/page_header.html" with title=page_title subtitle=page_subtitle badge_text="Admin Only" %}
+<div class="alert alert-light border small">
+    <strong>Deactivate</strong> temporarily blocks sign-in while preserving the account.
+    <strong>Delete</strong> permanently removes an account only when no business or audit records depend on it.
+</div>
 
 <!-- Summary Cards -->
 <div class="row g-3 mb-4">
@@ -111,6 +115,9 @@
                                         <button type="submit" class="btn btn-outline-success btn-sm">Activate</button>
                                     {% endif %}
                                 </form>
+                                <a href="{% url 'accounts:employee_delete' member.pk %}" class="btn btn-danger btn-sm">
+                                    Delete
+                                </a>
                             {% endif %}
                         </td>
                     </tr>

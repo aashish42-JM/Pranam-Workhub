@@ -1,0 +1,49 @@
+{% extends "layouts/app_shell.html" %}
+
+{% block title %}Delete Employee{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=page_subtitle badge_text="Admin Only" %}
+
+<div class="wh-card">
+    <div class="wh-card-body">
+        <div class="alert alert-danger">
+            <strong>This action is permanent.</strong> The account and its personal profile information will be removed.
+            Business and audit records are never cascade-deleted through this action.
+        </div>
+
+        <dl class="row">
+            <dt class="col-sm-3">Full name</dt>
+            <dd class="col-sm-9">{{ employee.get_full_name|default:"Not provided" }}</dd>
+            <dt class="col-sm-3">Username</dt>
+            <dd class="col-sm-9">{{ employee.username }}</dd>
+            <dt class="col-sm-3">Email</dt>
+            <dd class="col-sm-9">{{ employee.email|default:"Not provided" }}</dd>
+        </dl>
+
+        {% if deletion_blockers %}
+            <div class="alert alert-warning">
+                <h2 class="h6 fw-bold">Deletion is blocked</h2>
+                <p class="mb-2">Deactivate this account instead. These safety checks prevent loss of linked records:</p>
+                <ul class="mb-0">
+                    {% for blocker in deletion_blockers %}
+                        <li>{{ blocker }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% else %}
+            <p>Confirm only if this account should be permanently removed.</p>
+        {% endif %}
+
+        <div class="d-flex flex-wrap gap-2">
+            {% if can_delete %}
+                <form method="post">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger">Permanently Delete Employee</button>
+                </form>
+            {% endif %}
+            <a href="{% url 'accounts:employee_detail' employee.pk %}" class="btn btn-wh-outline">Cancel</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -16,12 +16,17 @@ from django.core.files.base import ContentFile
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.core.files.storage import FileSystemStorage
-from django.test import TestCase, override_settings
+from django.test import Client as DjangoClient, TestCase, override_settings
 from django.urls import reverse
 
 from PIL import Image
 
+from clients.models import Client
+from projects.models import Project
+from tasks.models import Task, TaskAssignment
+
 from .models import EmployeeProfile
+from .views import employee_deletion_blockers
 
 User = get_user_model()
 
@@ -237,36 +242,6 @@ class AuthenticationFlowTests(TestCase):
         self.assertTrue(self.employee_user.check_password(new_password))
 
 
-class DemoAccountCommandTests(TestCase):
-    """Verify local demo users are created once and cannot be seeded in production."""
-
-    @override_settings(DEBUG=True)
-    def test_creates_persistent_demo_accounts_and_does_not_reset_them(self):
-        call_command("create_demo_accounts")
-
-        admin = User.objects.get(username="admin")
-        employee = User.objects.get(username="user")
-        self.assertTrue(admin.check_password("admin"))
-        self.assertTrue(admin.is_superuser)
-        self.assertEqual(admin.role, User.Role.ADMIN)
-        self.assertTrue(admin.is_demo_account)
-        self.assertTrue(admin.must_change_password)
-        self.assertTrue(employee.check_password("user"))
-        self.assertEqual(employee.role, User.Role.EMPLOYEE)
-
-        admin.set_password("AChangedDemoPassword456!")
-        admin.save(update_fields=["password"])
-        call_command("create_demo_accounts")
-        admin.refresh_from_db()
-        self.assertTrue(admin.check_password("AChangedDemoPassword456!"))
-
-    @override_settings(DEBUG=False)
-    def test_refuses_to_create_demo_accounts_when_debug_is_disabled(self):
-        with self.assertRaises(CommandError):
-            call_command("create_demo_accounts")
-        self.assertFalse(User.objects.filter(username__in=["admin", "user"]).exists())
-
-
 class EmployeeManagementAndRBACTests(TestCase):
     """Verify Admin-only employee CRUD, activation toggle, and strict employee isolation."""
 
@@ -305,6 +280,7 @@ class EmployeeManagementAndRBACTests(TestCase):
             reverse("accounts:employee_create"),
             reverse("accounts:employee_detail", kwargs={"pk": self.employee.pk}),
             reverse("accounts:employee_update", kwargs={"pk": self.employee.pk}),
+            reverse("accounts:employee_delete", kwargs={"pk": self.employee.pk}),
         ]
         for url in admin_only_urls:
             response = self.client.get(url)
@@ -314,6 +290,99 @@ class EmployeeManagementAndRBACTests(TestCase):
             reverse("accounts:employee_toggle_active", kwargs={"pk": self.employee.pk})
         )
         self.assertEqual(toggle_res.status_code, 403)
+        delete_res = self.client.post(
+            reverse("accounts:employee_delete", kwargs={"pk": self.employee.pk})
+        )
+        self.assertEqual(delete_res.status_code, 403)
+        self.assertTrue(User.objects.filter(pk=self.employee.pk).exists())
+
+    def test_admin_can_delete_employee_without_business_history(self):
+        self.client.login(username="admin_mgr", password="AdminPassword123!")
+        delete_url = reverse("accounts:employee_delete", kwargs={"pk": self.employee.pk})
+
+        confirmation = self.client.get(delete_url)
+        self.assertEqual(confirmation.status_code, 200)
+        self.assertContains(confirmation, "Sita Gurung")
+        self.assertContains(confirmation, "sita_design")
+        self.assertContains(confirmation, "sita@pranam.local")
+        self.assertContains(confirmation, "This action is permanent.")
+        self.assertTrue(User.objects.filter(pk=self.employee.pk).exists())
+
+        response = self.client.post(delete_url)
+        self.assertRedirects(response, reverse("accounts:employee_list"))
+        self.assertFalse(User.objects.filter(pk=self.employee.pk).exists())
+        self.assertFalse(EmployeeProfile.objects.filter(user_id=self.employee.pk).exists())
+
+    def test_employee_deletion_requires_csrf_on_post(self):
+        csrf_client = DjangoClient(enforce_csrf_checks=True)
+        csrf_client.force_login(self.admin)
+        delete_url = reverse("accounts:employee_delete", kwargs={"pk": self.employee.pk})
+        csrf_client.get(delete_url)
+        csrf_response = csrf_client.post(delete_url)
+
+        self.assertEqual(csrf_response.status_code, 403)
+        self.assertTrue(User.objects.filter(pk=self.employee.pk).exists())
+
+        csrf_token = csrf_client.cookies["csrftoken"].value
+        response = csrf_client.post(
+            delete_url,
+            {"csrfmiddlewaretoken": csrf_token},
+            HTTP_X_CSRFTOKEN=csrf_token,
+        )
+        self.assertRedirects(response, reverse("accounts:employee_list"))
+        self.assertFalse(User.objects.filter(pk=self.employee.pk).exists())
+
+    def test_get_never_deletes_and_business_history_blocks_post(self):
+        client_org = Client.objects.create(
+            name="Retention Test Client",
+            contact_person="Test Contact",
+            phone="9800000000",
+        )
+        project = Project.objects.create(
+            client=client_org,
+            name="Retention Test Project",
+            start_date="2026-12-01",
+        )
+        task = Task.objects.create(
+            title="Retained task",
+            description="Business history must remain.",
+            client=client_org,
+            project=project,
+            category=Task.Category.OTHER,
+            start_date="2026-12-01",
+            deadline="2026-12-10",
+            status=Task.Status.COMPLETED,
+            creator=self.admin,
+        )
+        assignment = TaskAssignment.objects.create(
+            task=task,
+            employee=self.employee,
+            status=Task.Status.COMPLETED,
+        )
+        self.client.login(username="admin_mgr", password="AdminPassword123!")
+        delete_url = reverse("accounts:employee_delete", kwargs={"pk": self.employee.pk})
+
+        get_response = self.client.get(delete_url)
+        self.assertContains(get_response, "Deletion is blocked")
+        self.assertContains(get_response, "task assignments")
+        self.assertTrue(User.objects.filter(pk=self.employee.pk).exists())
+        self.assertTrue(TaskAssignment.objects.filter(pk=assignment.pk).exists())
+        self.assertTrue(Task.objects.filter(pk=task.pk).exists())
+
+        post_response = self.client.post(delete_url)
+        self.assertEqual(post_response.status_code, 200)
+        self.assertContains(post_response, "Deactivate this account instead.")
+        self.assertTrue(User.objects.filter(pk=self.employee.pk).exists())
+        self.assertTrue(TaskAssignment.objects.filter(pk=assignment.pk).exists())
+        self.assertTrue(Task.objects.filter(pk=task.pk).exists())
+
+    def test_last_active_admin_is_blocked_from_deletion(self):
+        blockers = employee_deletion_blockers(self.admin)
+
+        self.assertIn(
+            "The last active administrator account cannot be deleted.",
+            blockers,
+        )
 
     def test_admin_can_create_edit_and_toggle_employee_account(self):
         self.client.login(username="admin_mgr", password="AdminPassword123!")

@@ -1,5 +1,8 @@
 """Authentication, profile, and Admin employee management views."""
 
+import logging
+
+from django.apps import apps
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
@@ -13,11 +16,12 @@ from django.contrib.auth.views import (
     PasswordResetView,
 )
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
 
 from pranam_workhub.private_files import private_image_response
@@ -35,6 +39,50 @@ from .models import EmployeeProfile
 from .permissions import AdminRequiredMixin, admin_required
 
 User = get_user_model()
+audit_logger = logging.getLogger("accounts.audit")
+
+
+def employee_deletion_blockers(employee, actor_id=None):
+    """Return reasons deletion would remove or orphan business/audit history."""
+    blockers = []
+    if employee.pk == actor_id:
+        blockers.append("You cannot permanently delete your own account.")
+
+    if employee.is_active and employee.is_admin:
+        active_admins = User.objects.filter(is_active=True).filter(
+            Q(role=User.Role.ADMIN) | Q(is_superuser=True)
+        )
+        if active_admins.count() <= 1:
+            blockers.append("The last active administrator account cannot be deleted.")
+
+    for model in apps.get_models():
+        if model is User or model is EmployeeProfile:
+            continue
+        for field in model._meta.get_fields():
+            if field.auto_created or not field.is_relation or field.related_model is not User:
+                continue
+            if not (field.many_to_one or field.one_to_one or field.many_to_many):
+                continue
+            count = model._base_manager.filter(**{field.name: employee}).count()
+            if count:
+                blockers.append(
+                    f"{model._meta.verbose_name_plural} ({field.verbose_name}): "
+                    f"{count} linked record(s) must be retained."
+                )
+
+    return blockers
+
+
+def _employee_delete_context(employee, request):
+    blockers = employee_deletion_blockers(employee, actor_id=request.user.pk)
+    return {
+        "active_nav": "employees",
+        "page_title": "Delete Employee",
+        "page_subtitle": "Review the account and related records before continuing.",
+        "employee": employee,
+        "deletion_blockers": blockers,
+        "can_delete": not blockers,
+    }
 
 
 class WorkHubLoginView(LoginView):
@@ -280,6 +328,57 @@ class EmployeeDetailView(AdminRequiredMixin, DetailView):
             }
         )
         return context
+
+
+@admin_required
+@require_http_methods(["GET", "POST"])
+def delete_employee_view(request, pk):
+    """Require an explicit, safe POST confirmation before deleting an account."""
+    if request.method == "GET":
+        employee = get_object_or_404(User, pk=pk)
+        return render(
+            request,
+            "accounts/employee_confirm_delete.html",
+            _employee_delete_context(employee, request),
+        )
+
+    with transaction.atomic():
+        employee = get_object_or_404(User.objects.select_for_update(), pk=pk)
+        blockers = employee_deletion_blockers(employee, actor_id=request.user.pk)
+        if blockers:
+            messages.error(
+                request,
+                "This account cannot be deleted safely. Deactivate it instead.",
+            )
+            return render(
+                request,
+                "accounts/employee_confirm_delete.html",
+                _employee_delete_context(employee, request),
+            )
+
+        profile = EmployeeProfile.objects.filter(user=employee).first()
+        avatar_storage = profile.avatar.storage if profile and profile.avatar else None
+        avatar_name = profile.avatar.name if profile and profile.avatar else None
+        target_user_id = employee.pk
+        target_username = employee.username
+        actor_id = request.user.pk
+
+        employee.delete()
+
+        if avatar_storage and avatar_name:
+            transaction.on_commit(
+                lambda: avatar_storage.delete(avatar_name)
+            )
+        transaction.on_commit(
+            lambda: audit_logger.warning(
+                "employee.delete completed actor_id=%s target_user_id=%s",
+                actor_id,
+                target_user_id,
+            )
+        )
+
+    messages.success(request, f"Account '{target_username}' was permanently deleted.")
+    return redirect("accounts:employee_list")
 
 
 class EmployeeUpdateView(AdminRequiredMixin, UpdateView):

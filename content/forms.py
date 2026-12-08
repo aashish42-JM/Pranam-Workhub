@@ -20,7 +20,7 @@ class ManagedFileForm(BootstrapFormMixin, forms.ModelForm):
         model = ManagedFile
         fields = ("title", "kind", "client", "project", "task", "file")
         widgets = {
-            "title": forms.TextInput(attrs={"placeholder": "e.g., Campaign hero deliverable"}),
+            "title": forms.TextInput(attrs={"placeholder": "File title"}),
             "file": forms.ClearableFileInput(attrs={"accept": ".jpg,.jpeg,.png,.gif,.webp,.mp4,.mov,.avi,.mkv,.webm,.pdf,.doc,.docx,.txt,.rtf,.md,.srt"}),
         }
 

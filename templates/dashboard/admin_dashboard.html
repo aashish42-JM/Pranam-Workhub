@@ -44,11 +44,11 @@
         <div class="wh-card h-100">
             <div class="wh-card-header">
                 <div>
-                    <h2 class="h6 fw-bold mb-0">Pending Admin Approvals (Sample)</h2>
+                    <h2 class="h6 fw-bold mb-0">Pending Admin Approvals</h2>
                     <div class="text-muted small">Only an authorized Admin can approve submitted deliverables</div>
                 </div>
                 <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
-                    {{ approval_queue|length }} awaiting action
+                    {{ pending_approval_count }} awaiting action
                 </span>
             </div>
 
@@ -68,24 +68,27 @@
                             <tr>
                                 <td>
                                     <div class="fw-semibold text-dark">{{ item.title }}</div>
-                                    <div class="text-muted small">{{ item.service }}</div>
+                                    <div class="text-muted small">{{ item.project.get_service_category_display }}</div>
                                 </td>
-                                <td class="text-nowrap">{{ item.client }}</td>
+                                <td class="text-nowrap">{{ item.client.name }}</td>
                                 <td>
-                                    <div class="d-flex align-items-center gap-2">
-                                        <span class="wh-avatar wh-avatar-sm">{{ item.initials }}</span>
-                                        <span class="text-nowrap">{{ item.assignee }}</span>
+                                    <div class="d-flex flex-column gap-1">
+                                        {% for assignee in item.assigned_employees.all %}
+                                            <span class="text-nowrap">{{ assignee.get_full_name|default:assignee.username }}</span>
+                                        {% empty %}
+                                            <span class="text-muted">Unassigned</span>
+                                        {% endfor %}
                                     </div>
                                 </td>
                                 <td>
-                                    {% include "components/status_badge.html" with status_key=item.status_key label=item.status %}
+                                    {% include "components/status_badge.html" with status_key=item.status_badge_key label=item.get_status_display %}
                                 </td>
-                                <td class="text-muted tabular-nums text-nowrap">{{ item.due_date }}</td>
+                                <td class="text-muted tabular-nums text-nowrap">{{ item.deadline|date:"M d, Y" }}</td>
                             </tr>
                         {% empty %}
                             <tr>
                                 <td colspan="5" class="p-4">
-                                    {% include "components/empty_state.html" with icon="bi-patch-check" title="Approval Queue Clear" message="All submitted deliverables have been reviewed." %}
+                                    {% include "components/empty_state.html" with icon="bi-patch-check" title="No Pending Approvals" message="Tasks submitted for review will appear here." %}
                                 </td>
                             </tr>
                         {% endfor %}
@@ -103,12 +106,15 @@
                     <h2 class="h6 fw-bold mb-0">Task Workflow Distribution</h2>
                     <div class="text-muted small">Assigned through Completed</div>
                 </div>
-                <span class="small text-muted">Sample data</span>
             </div>
             <div class="wh-card-body d-flex flex-column justify-content-center">
-                <div style="position: relative; height: 260px;">
-                    <canvas id="adminWorkflowChart" aria-label="Task Workflow Distribution Chart"></canvas>
-                </div>
+                {% if has_workflow_data %}
+                    <div style="position: relative; height: 260px;">
+                        <canvas id="adminWorkflowChart" aria-label="Task Workflow Distribution Chart"></canvas>
+                    </div>
+                {% else %}
+                    {% include "components/empty_state.html" with icon="bi-bar-chart" title="No Task Data" message="Task workflow counts will appear here when tasks are created." %}
+                {% endif %}
             </div>
         </div>
     </div>
@@ -119,7 +125,7 @@
             <div class="wh-card-header">
                 <div>
                     <h2 class="h6 fw-bold mb-0">Active Team Directory</h2>
-                    <div class="text-muted small">Live employee and admin accounts stored in PostgreSQL</div>
+                    <div class="text-muted small">Employee and administrator accounts</div>
                 </div>
                 <div class="d-flex gap-2">
                     <a href="{% url 'accounts:employee_create' %}" class="btn btn-wh-primary btn-sm">

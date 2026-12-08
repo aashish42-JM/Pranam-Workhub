@@ -290,6 +290,20 @@ documented recovery features where required and include them in restore drills.
 - Authentication success/failure/logout events are logged without passwords.
   Task workflow history, leave approval history, and attendance corrections
   are stored in the application. Review and retain them according to policy.
+- In Admin → Employees, deactivation is the reversible way to block access.
+  Permanent deletion requires an explicit CSRF-protected POST confirmation.
+  The application blocks deleting the signed-in administrator, the last active
+  administrator, or any account referenced by business or audit records,
+  including task assignments, attendance, leave, notifications, and workflow
+  history. In those cases, deactivate the account instead; the delete action
+  does not cascade-delete or anonymize operational history. Successful account
+  deletions are recorded in the `accounts.audit` log, and an employee avatar
+  is removed only after the database transaction commits.
+- The local `create_demo_accounts` seeding command has been removed. The
+  legacy `is_demo_account` field and production login guard remain so any
+  existing accounts marked as demos cannot silently authenticate in
+  production. Review and replace those accounts with owner-approved
+  credentials before deployment; never rely on demo credentials.
 - Application-level MFA is not implemented. Require MFA at the organization's
   identity provider or an authenticated access gateway before launch, at
   minimum for administrators and all accounts that can access employee or

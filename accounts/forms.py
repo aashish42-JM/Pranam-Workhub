@@ -75,7 +75,7 @@ class WorkHubPasswordResetForm(BootstrapFormMixin, PasswordResetForm):
         super().__init__(*args, **kwargs)
         self._apply_bootstrap_classes()
         self.fields["email"].widget.attrs.update(
-            {"placeholder": "you@pranamitsolutions.com", "autocomplete": "email"}
+            {"placeholder": "Enter your account email", "autocomplete": "email"}
         )
 
 

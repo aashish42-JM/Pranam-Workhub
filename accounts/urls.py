@@ -15,6 +15,7 @@ from .views import (
     WorkHubPasswordResetConfirmView,
     WorkHubPasswordResetDoneView,
     WorkHubPasswordResetView,
+    delete_employee_view,
     employee_avatar_view,
     profile_edit_view,
     profile_view,
@@ -58,6 +59,11 @@ urlpatterns = [
     path("accounts/employees/create/", EmployeeCreateView.as_view(), name="employee_create"),
     path("accounts/employees/<int:pk>/", EmployeeDetailView.as_view(), name="employee_detail"),
     path("accounts/employees/<int:pk>/edit/", EmployeeUpdateView.as_view(), name="employee_update"),
+    path(
+        "accounts/employees/<int:pk>/delete/",
+        delete_employee_view,
+        name="employee_delete",
+    ),
     path(
         "accounts/employees/<int:pk>/toggle-active/",
         toggle_employee_active_view,

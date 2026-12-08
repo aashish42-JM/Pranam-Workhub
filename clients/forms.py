@@ -53,9 +53,9 @@ class ClientForm(BootstrapFormMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._apply_bootstrap_classes()
-        self.fields["name"].widget.attrs.setdefault("placeholder", "e.g., Everest Mart")
-        self.fields["industry"].widget.attrs.setdefault("placeholder", "e.g., Retail & E-commerce")
-        self.fields["brand_colors"].widget.attrs.setdefault("placeholder", "e.g., #0F2342, #2563EB")
+        self.fields["name"].widget.attrs.setdefault("placeholder", "Client name")
+        self.fields["industry"].widget.attrs.setdefault("placeholder", "Industry")
+        self.fields["brand_colors"].widget.attrs.setdefault("placeholder", "Brand colors")
 
     def clean_name(self):
         name = self.cleaned_data["name"].strip()
@@ -92,7 +92,7 @@ class ClientBrandAssetForm(BootstrapFormMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self._apply_bootstrap_classes()
-        self.fields["title"].widget.attrs.setdefault("placeholder", "e.g., Primary Vector Logo Pack")
+        self.fields["title"].widget.attrs.setdefault("placeholder", "Asset title")
         self.fields["notes"].widget.attrs.setdefault("placeholder", "Usage notes (optional)")
 
     def clean_file(self):
