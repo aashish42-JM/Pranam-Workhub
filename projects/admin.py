@@ -14,3 +14,6 @@ class ProjectAdmin(admin.ModelAdmin):
     search_fields = ("name", "description", "client__name")
     filter_horizontal = ("assigned_employees",)
     ordering = ("-created_at",)
+
+    def has_delete_permission(self, request, obj=None):
+        return False

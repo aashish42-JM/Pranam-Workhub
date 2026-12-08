@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     "leave.apps.LeaveConfig",
     "notifications.apps.NotificationsConfig",
     "reports.apps.ReportsConfig",
+    "trash.apps.TrashConfig",
 ]
 
 MIDDLEWARE = [

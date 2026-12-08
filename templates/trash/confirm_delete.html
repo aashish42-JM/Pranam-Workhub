@@ -1,0 +1,38 @@
+{% extends "layouts/app_shell.html" %}
+
+{% block title %}Move to Trash{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=page_subtitle badge_text="Admin Only" %}
+
+<div class="wh-card">
+    <div class="wh-card-body">
+        <div class="alert alert-warning">
+            This item will be hidden from active records but retained in Trash.
+            Restore it later to return it to active use. Nothing is permanently deleted by this action.
+        </div>
+        <h2 class="h5">{{ object_label }}</h2>
+        {% if related_records %}
+            <p class="small text-muted">Linked records will remain preserved:</p>
+            <ul>
+                {% for relation in related_records %}
+                    <li>{{ relation.count }} {{ relation.model }}</li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+        <form method="post">
+            {% csrf_token %}
+            <div class="form-check my-3">
+                <input class="form-check-input" type="checkbox" name="confirm_delete" value="yes" id="confirm-delete" required>
+                <label class="form-check-label fw-semibold" for="confirm-delete">
+                    I agree to move this item to Trash.
+                </label>
+            </div>
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-danger">Move to Trash</button>
+                <a href="{{ cancel_url }}" class="btn btn-wh-outline">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

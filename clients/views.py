@@ -15,6 +15,8 @@ from pranam_workhub.private_files import (
     private_download_response,
     private_image_response,
 )
+from trash.views import confirm_brand_asset_delete_view
+from trash.services import active_records
 
 from .forms import ClientBrandAssetForm, ClientForm
 from .models import Client, ClientBrandAsset
@@ -40,7 +42,10 @@ def client_logo_view(request, pk):
 @login_required
 def brand_asset_download_view(request, pk, asset_pk):
     asset = get_object_or_404(
-        ClientBrandAsset.objects.select_related("client"),
+        active_records(
+            ClientBrandAsset,
+            ClientBrandAsset.objects.select_related("client"),
+        ),
         pk=asset_pk,
         client_id=pk,
     )
@@ -148,7 +153,10 @@ class ClientDetailView(ActiveLoginRequiredMixin, DetailView):
                 "page_title": self.object.name,
                 "page_subtitle": self.object.industry or "Client Profile & Brand Kit",
                 "client_projects": projects,
-                "brand_assets": self.object.brand_assets.select_related("uploaded_by"),
+                "brand_assets": active_records(
+                    ClientBrandAsset,
+                    self.object.brand_assets.select_related("uploaded_by"),
+                ),
                 "asset_form": ClientBrandAssetForm() if user.is_admin else None,
             }
         )
@@ -227,8 +235,6 @@ def toggle_client_active_view(request, pk):
     if request.POST.get("next") == "list":
         return redirect("clients:client_list")
     return redirect("clients:client_detail", pk=client.pk)
-
-
 @admin_required
 @require_POST
 def upload_brand_asset_view(request, pk):
@@ -249,15 +255,5 @@ def upload_brand_asset_view(request, pk):
     return redirect("clients:client_detail", pk=client.pk)
 
 
-@admin_required
-@require_POST
 def delete_brand_asset_view(request, pk, asset_pk):
-    """Remove a brand asset belonging to a client (Admin-only, POST-only)."""
-    client = get_object_or_404(Client, pk=pk)
-    asset = get_object_or_404(ClientBrandAsset, pk=asset_pk, client=client)
-    title = asset.title
-    if asset.file:
-        asset.file.delete(save=False)
-    asset.delete()
-    messages.success(request, f"Brand asset '{title}' removed.")
-    return redirect("clients:client_detail", pk=client.pk)
+    return confirm_brand_asset_delete_view(request, pk, asset_pk)

@@ -24,6 +24,7 @@ from PIL import Image
 from clients.models import Client
 from projects.models import Project
 from tasks.models import Task, TaskAssignment
+from trash.models import TrashItem
 
 from .models import EmployeeProfile
 from .views import employee_deletion_blockers
@@ -305,13 +306,35 @@ class EmployeeManagementAndRBACTests(TestCase):
         self.assertContains(confirmation, "Sita Gurung")
         self.assertContains(confirmation, "sita_design")
         self.assertContains(confirmation, "sita@pranam.local")
-        self.assertContains(confirmation, "This action is permanent.")
+        self.assertContains(confirmation, "I agree to move this employee account to Trash.")
         self.assertTrue(User.objects.filter(pk=self.employee.pk).exists())
 
-        response = self.client.post(delete_url)
+        unconfirmed = self.client.post(delete_url)
+        self.assertEqual(unconfirmed.status_code, 200)
+        self.employee.refresh_from_db()
+        self.assertTrue(self.employee.is_active)
+
+        response = self.client.post(delete_url, {"confirm_delete": "yes"})
         self.assertRedirects(response, reverse("accounts:employee_list"))
-        self.assertFalse(User.objects.filter(pk=self.employee.pk).exists())
-        self.assertFalse(EmployeeProfile.objects.filter(user_id=self.employee.pk).exists())
+        self.employee.refresh_from_db()
+        self.assertFalse(self.employee.is_active)
+        self.assertTrue(EmployeeProfile.objects.filter(user_id=self.employee.pk).exists())
+        self.assertTrue(TrashItem.objects.filter(object_id=str(self.employee.pk)).exists())
+        self.assertEqual(
+            self.client.get(
+                reverse("accounts:employee_update", kwargs={"pk": self.employee.pk})
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.post(
+                reverse(
+                    "accounts:employee_toggle_active",
+                    kwargs={"pk": self.employee.pk},
+                )
+            ).status_code,
+            404,
+        )
 
     def test_employee_deletion_requires_csrf_on_post(self):
         csrf_client = DjangoClient(enforce_csrf_checks=True)
@@ -326,13 +349,14 @@ class EmployeeManagementAndRBACTests(TestCase):
         csrf_token = csrf_client.cookies["csrftoken"].value
         response = csrf_client.post(
             delete_url,
-            {"csrfmiddlewaretoken": csrf_token},
+            {"confirm_delete": "yes", "csrfmiddlewaretoken": csrf_token},
             HTTP_X_CSRFTOKEN=csrf_token,
         )
         self.assertRedirects(response, reverse("accounts:employee_list"))
-        self.assertFalse(User.objects.filter(pk=self.employee.pk).exists())
+        self.employee.refresh_from_db()
+        self.assertFalse(self.employee.is_active)
 
-    def test_get_never_deletes_and_business_history_blocks_post(self):
+    def test_employee_trash_preserves_linked_business_history_as_a_bundle(self):
         client_org = Client.objects.create(
             name="Retention Test Client",
             contact_person="Test Contact",
@@ -363,18 +387,32 @@ class EmployeeManagementAndRBACTests(TestCase):
         delete_url = reverse("accounts:employee_delete", kwargs={"pk": self.employee.pk})
 
         get_response = self.client.get(delete_url)
-        self.assertContains(get_response, "Deletion is blocked")
-        self.assertContains(get_response, "task assignments")
+        self.assertContains(get_response, "Linked records will be preserved")
+        self.assertContains(get_response, "1 task assignments")
         self.assertTrue(User.objects.filter(pk=self.employee.pk).exists())
         self.assertTrue(TaskAssignment.objects.filter(pk=assignment.pk).exists())
         self.assertTrue(Task.objects.filter(pk=task.pk).exists())
 
-        post_response = self.client.post(delete_url)
-        self.assertEqual(post_response.status_code, 200)
-        self.assertContains(post_response, "Deactivate this account instead.")
+        post_response = self.client.post(delete_url, {"confirm_delete": "yes"})
+        self.assertRedirects(post_response, reverse("accounts:employee_list"))
+        self.employee.refresh_from_db()
+        self.assertFalse(self.employee.is_active)
         self.assertTrue(User.objects.filter(pk=self.employee.pk).exists())
         self.assertTrue(TaskAssignment.objects.filter(pk=assignment.pk).exists())
         self.assertTrue(Task.objects.filter(pk=task.pk).exists())
+        trash_item = TrashItem.objects.get(object_id=str(self.employee.pk))
+        self.assertEqual(
+            trash_item.related_records,
+            [
+                {"model": "tasks", "field": "assigned employees", "count": 1},
+                {"model": "task assignments", "field": "employee", "count": 1},
+            ],
+        )
+        restored = self.client.post(reverse("trash:restore", args=[trash_item.pk]))
+        self.assertRedirects(restored, reverse("trash:list"))
+        self.employee.refresh_from_db()
+        self.assertTrue(self.employee.is_active)
+        self.assertTrue(TaskAssignment.objects.filter(pk=assignment.pk).exists())
 
     def test_last_active_admin_is_blocked_from_deletion(self):
         blockers = employee_deletion_blockers(self.admin)

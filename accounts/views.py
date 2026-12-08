@@ -1,8 +1,5 @@
 """Authentication, profile, and Admin employee management views."""
 
-import logging
-
-from django.apps import apps
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
@@ -37,51 +34,27 @@ from .forms import (
 )
 from .models import EmployeeProfile
 from .permissions import AdminRequiredMixin, admin_required
+from trash.services import (
+    active_records,
+    employee_deletion_blockers,
+    employee_related_records,
+    is_trashed,
+    move_to_trash,
+)
 
 User = get_user_model()
-audit_logger = logging.getLogger("accounts.audit")
-
-
-def employee_deletion_blockers(employee, actor_id=None):
-    """Return reasons deletion would remove or orphan business/audit history."""
-    blockers = []
-    if employee.pk == actor_id:
-        blockers.append("You cannot permanently delete your own account.")
-
-    if employee.is_active and employee.is_admin:
-        active_admins = User.objects.filter(is_active=True).filter(
-            Q(role=User.Role.ADMIN) | Q(is_superuser=True)
-        )
-        if active_admins.count() <= 1:
-            blockers.append("The last active administrator account cannot be deleted.")
-
-    for model in apps.get_models():
-        if model is User or model is EmployeeProfile:
-            continue
-        for field in model._meta.get_fields():
-            if field.auto_created or not field.is_relation or field.related_model is not User:
-                continue
-            if not (field.many_to_one or field.one_to_one or field.many_to_many):
-                continue
-            count = model._base_manager.filter(**{field.name: employee}).count()
-            if count:
-                blockers.append(
-                    f"{model._meta.verbose_name_plural} ({field.verbose_name}): "
-                    f"{count} linked record(s) must be retained."
-                )
-
-    return blockers
 
 
 def _employee_delete_context(employee, request):
     blockers = employee_deletion_blockers(employee, actor_id=request.user.pk)
     return {
         "active_nav": "employees",
-        "page_title": "Delete Employee",
-        "page_subtitle": "Review the account and related records before continuing.",
+        "page_title": "Move Employee to Trash",
+        "page_subtitle": "Review the account and linked history before continuing.",
         "employee": employee,
         "deletion_blockers": blockers,
         "can_delete": not blockers,
+        "related_records": employee_related_records(employee),
     }
 
 
@@ -215,6 +188,8 @@ def profile_edit_view(request):
 @login_required
 def employee_avatar_view(request, pk):
     profile = get_object_or_404(EmployeeProfile, user_id=pk)
+    if is_trashed(profile.user):
+        raise Http404("This employee is in Trash.")
     if profile.user_id != request.user.pk and not request.user.is_admin:
         raise PermissionDenied("You do not have permission to view this avatar.")
     if not profile.avatar:
@@ -231,7 +206,12 @@ class EmployeeListView(AdminRequiredMixin, ListView):
     paginate_by = 15
 
     def get_queryset(self):
-        qs = User.objects.select_related("profile").order_by("first_name", "last_name", "username")
+        qs = active_records(
+            User,
+            User.objects.select_related("profile").order_by(
+                "first_name", "last_name", "username"
+            ),
+        )
         query = (self.request.GET.get("q") or "").strip()
         status = (self.request.GET.get("status") or "").strip()
         role = (self.request.GET.get("role") or "").strip()
@@ -266,9 +246,13 @@ class EmployeeListView(AdminRequiredMixin, ListView):
                 "search_query": (self.request.GET.get("q") or "").strip(),
                 "selected_status": (self.request.GET.get("status") or "").strip(),
                 "selected_role": (self.request.GET.get("role") or "").strip(),
-                "total_count": User.objects.count(),
-                "active_count": User.objects.filter(is_active=True).count(),
-                "inactive_count": User.objects.filter(is_active=False).count(),
+                "total_count": active_records(User).count(),
+                "active_count": active_records(
+                    User, User.objects.filter(is_active=True)
+                ).count(),
+                "inactive_count": active_records(
+                    User, User.objects.filter(is_active=False)
+                ).count(),
                 "role_choices": User.Role.choices,
             }
         )
@@ -314,7 +298,7 @@ class EmployeeDetailView(AdminRequiredMixin, DetailView):
     context_object_name = "employee"
 
     def get_queryset(self):
-        return User.objects.select_related("profile")
+        return active_records(User, User.objects.select_related("profile"))
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -333,9 +317,18 @@ class EmployeeDetailView(AdminRequiredMixin, DetailView):
 @admin_required
 @require_http_methods(["GET", "POST"])
 def delete_employee_view(request, pk):
-    """Require an explicit, safe POST confirmation before deleting an account."""
+    """Require explicit confirmation before moving an account to Trash."""
     if request.method == "GET":
-        employee = get_object_or_404(User, pk=pk)
+        employee = get_object_or_404(active_records(User), pk=pk)
+        return render(
+            request,
+            "accounts/employee_confirm_delete.html",
+            _employee_delete_context(employee, request),
+        )
+
+    if request.POST.get("confirm_delete") != "yes":
+        employee = get_object_or_404(active_records(User), pk=pk)
+        messages.error(request, "Tick the agreement box to move this account to Trash.")
         return render(
             request,
             "accounts/employee_confirm_delete.html",
@@ -343,12 +336,15 @@ def delete_employee_view(request, pk):
         )
 
     with transaction.atomic():
-        employee = get_object_or_404(User.objects.select_for_update(), pk=pk)
+        employee = get_object_or_404(
+            active_records(User, User.objects.select_for_update()),
+            pk=pk,
+        )
         blockers = employee_deletion_blockers(employee, actor_id=request.user.pk)
         if blockers:
             messages.error(
                 request,
-                "This account cannot be deleted safely. Deactivate it instead.",
+                "This account cannot be moved to Trash safely.",
             )
             return render(
                 request,
@@ -356,28 +352,17 @@ def delete_employee_view(request, pk):
                 _employee_delete_context(employee, request),
             )
 
-        profile = EmployeeProfile.objects.filter(user=employee).first()
-        avatar_storage = profile.avatar.storage if profile and profile.avatar else None
-        avatar_name = profile.avatar.name if profile and profile.avatar else None
-        target_user_id = employee.pk
         target_username = employee.username
-        actor_id = request.user.pk
-
-        employee.delete()
-
-        if avatar_storage and avatar_name:
-            transaction.on_commit(
-                lambda: avatar_storage.delete(avatar_name)
-            )
-        transaction.on_commit(
-            lambda: audit_logger.warning(
-                "employee.delete completed actor_id=%s target_user_id=%s",
-                actor_id,
-                target_user_id,
-            )
+        move_to_trash(
+            employee,
+            request.user,
+            original_state={"is_active": employee.is_active},
+            related_records=employee_related_records(employee),
         )
+        employee.is_active = False
+        employee.save(update_fields=["is_active", "updated_at"])
 
-    messages.success(request, f"Account '{target_username}' was permanently deleted.")
+    messages.success(request, f"Account '{target_username}' was moved to Trash.")
     return redirect("accounts:employee_list")
 
 
@@ -388,6 +373,9 @@ class EmployeeUpdateView(AdminRequiredMixin, UpdateView):
     form_class = AdminEmployeeUpdateForm
     template_name = "accounts/employee_form.html"
     context_object_name = "employee"
+
+    def get_queryset(self):
+        return active_records(User, User.objects.select_related("profile"))
 
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
@@ -422,7 +410,7 @@ class EmployeeUpdateView(AdminRequiredMixin, UpdateView):
 @require_POST
 def toggle_employee_active_view(request, pk):
     """Activate or deactivate an employee account (Admin-only, POST-only)."""
-    employee = get_object_or_404(User, pk=pk)
+    employee = get_object_or_404(active_records(User), pk=pk)
 
     if employee.pk == request.user.pk:
         messages.error(request, "You cannot deactivate your own account.")

@@ -18,6 +18,13 @@
     </a>
 
     {% if user.is_admin %}
+        <a
+            href="{% url 'trash:list' %}"
+            class="wh-nav-link {% if active_nav == 'trash' %}active{% endif %}"
+        >
+            <i class="bi bi-trash"></i>
+            <span class="wh-nav-label">Trash</span>
+        </a>
         <div class="wh-nav-section-label">Team &amp; Access</div>
         <a
             href="{% url 'accounts:employee_list' %}"

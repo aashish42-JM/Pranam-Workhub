@@ -50,11 +50,11 @@
                         {% endif %}
                     </form>
                     <a href="{% url 'accounts:employee_delete' employee.pk %}" class="btn btn-danger btn-sm">
-                        <i class="bi bi-person-x me-1"></i>Delete Employee
+                        <i class="bi bi-trash me-1"></i>Move Employee to Trash
                     </a>
                 {% endif %}
                 <p class="text-muted small mb-0">
-                    Deactivation temporarily blocks sign-in. Deletion is permanent and is blocked when business or audit history exists.
+                    Deactivation temporarily blocks sign-in. Moving to Trash hides the account and preserves linked business history for restoration.
                 </p>
                 <a href="{% url 'accounts:employee_list' %}" class="btn btn-wh-outline btn-sm">
                     Back to Directory

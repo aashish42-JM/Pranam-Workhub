@@ -7,10 +7,10 @@ from .views import (
     ManagedFileDetailView,
     ManagedFileListView,
     ManagedFileUploadView,
-    managed_file_delete_view,
     managed_file_download_view,
     managed_file_version_view,
 )
+from trash.views import confirm_managed_file_delete_view
 
 app_name = "content"
 
@@ -23,5 +23,5 @@ urlpatterns = [
     path("files/<int:pk>/", ManagedFileDetailView.as_view(), name="file_detail"),
     path("files/<int:pk>/download/", managed_file_download_view, name="file_download"),
     path("files/<int:pk>/version/", managed_file_version_view, name="file_version"),
-    path("files/<int:pk>/delete/", managed_file_delete_view, name="file_delete"),
+    path("files/<int:pk>/delete/", confirm_managed_file_delete_view, name="file_delete"),
 ]

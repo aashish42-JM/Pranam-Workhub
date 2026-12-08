@@ -17,6 +17,7 @@ from django.views.generic import CreateView, DetailView, ListView, UpdateView
 from accounts.permissions import ActiveLoginRequiredMixin, AdminRequiredMixin
 from pranam_workhub.private_files import private_download_response
 from tasks.models import Task
+from trash.services import active_records
 
 from .forms import ContentCalendarItemForm, ManagedFileForm
 from .models import ALLOWED_FILE_EXTENSIONS, MAX_FILE_SIZE
@@ -43,7 +44,12 @@ class ManagedFileListView(ActiveLoginRequiredMixin, ListView):
 
     def get_queryset(self):
         user = self.request.user
-        qs = ManagedFile.objects.select_related("client", "project", "task", "uploaded_by")
+        qs = active_records(
+            ManagedFile,
+            ManagedFile.objects.select_related(
+                "client", "project", "task", "uploaded_by"
+            ),
+        )
         if not user.is_admin:
             qs = qs.filter(
                 Q(uploaded_by=user)
@@ -107,6 +113,9 @@ class ManagedFileDetailView(ActiveLoginRequiredMixin, DetailView):
     template_name = "content/file_detail.html"
     context_object_name = "managed_file"
 
+    def get_queryset(self):
+        return active_records(ManagedFile)
+
     def get_object(self, queryset=None):
         item = super().get_object(queryset)
         if not _can_access_file(self.request.user, item):
@@ -115,7 +124,10 @@ class ManagedFileDetailView(ActiveLoginRequiredMixin, DetailView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        siblings = ManagedFile.objects.filter(version_group=self.object.version_group).order_by("-version", "-created_at")
+        siblings = active_records(
+            ManagedFile,
+            ManagedFile.objects.filter(version_group=self.object.version_group),
+        ).order_by("-version", "-created_at")
         context.update({
             "active_nav": "files",
             "page_title": self.object.title,
@@ -130,7 +142,7 @@ class ManagedFileDetailView(ActiveLoginRequiredMixin, DetailView):
 def managed_file_version_view(request, pk):
     if not request.user.is_authenticated or not request.user.is_admin:
         raise PermissionDenied("Admin privileges are required.")
-    base = get_object_or_404(ManagedFile, pk=pk)
+    base = get_object_or_404(active_records(ManagedFile), pk=pk)
     uploaded_file = request.FILES.get("file")
     if not uploaded_file:
         messages.error(request, "Please select a file.")
@@ -143,7 +155,10 @@ def managed_file_version_view(request, pk):
         messages.error(request, "File exceeds the 50 MB size limit.")
         return redirect("content:file_detail", pk=base.pk)
     version_group = base.version_group or uuid.uuid4().hex
-    latest = ManagedFile.objects.filter(version_group=version_group).order_by("-version").first()
+    latest = active_records(
+        ManagedFile,
+        ManagedFile.objects.filter(version_group=version_group),
+    ).order_by("-version").first()
     new_file = ManagedFile(
         title=base.title,
         kind=base.kind,
@@ -165,21 +180,10 @@ def managed_file_version_view(request, pk):
     return redirect("content:file_detail", pk=new_file.pk)
 
 
-@require_POST
-def managed_file_delete_view(request, pk):
-    if not request.user.is_authenticated or not request.user.is_admin:
-        raise PermissionDenied("Admin privileges are required.")
-    managed_file = get_object_or_404(ManagedFile, pk=pk)
-    managed_file.file.delete(save=False)
-    managed_file.delete()
-    messages.success(request, "File deleted.")
-    return redirect("content:file_list")
-
-
 def managed_file_download_view(request, pk):
     if not request.user.is_authenticated:
         raise PermissionDenied
-    managed_file = get_object_or_404(ManagedFile, pk=pk)
+    managed_file = get_object_or_404(active_records(ManagedFile), pk=pk)
     if not _can_access_file(request.user, managed_file):
         raise PermissionDenied("You do not have permission to download this file.")
     return private_download_response(managed_file.file, managed_file.original_name)

@@ -1,6 +1,6 @@
 {% extends "layouts/app_shell.html" %}
 
-{% block title %}Delete Employee{% endblock %}
+{% block title %}Move Employee to Trash{% endblock %}
 
 {% block content %}
 {% include "components/page_header.html" with title=page_title subtitle=page_subtitle badge_text="Admin Only" %}
@@ -8,8 +8,8 @@
 <div class="wh-card">
     <div class="wh-card-body">
         <div class="alert alert-danger">
-            <strong>This action is permanent.</strong> The account and its personal profile information will be removed.
-            Business and audit records are never cascade-deleted through this action.
+            The employee will lose access and be removed from active employee listings.
+            The account and its linked business and audit history are retained in Trash so they can be restored.
         </div>
 
         <dl class="row">
@@ -21,10 +21,20 @@
             <dd class="col-sm-9">{{ employee.email|default:"Not provided" }}</dd>
         </dl>
 
+        {% if related_records %}
+            <div class="alert alert-info">
+                <h2 class="h6 fw-bold">Linked records will be preserved</h2>
+                <ul class="mb-0">
+                    {% for relation in related_records %}
+                        <li>{{ relation.count }} {{ relation.model }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+
         {% if deletion_blockers %}
             <div class="alert alert-warning">
-                <h2 class="h6 fw-bold">Deletion is blocked</h2>
-                <p class="mb-2">Deactivate this account instead. These safety checks prevent loss of linked records:</p>
+                <h2 class="h6 fw-bold">This action is blocked</h2>
                 <ul class="mb-0">
                     {% for blocker in deletion_blockers %}
                         <li>{{ blocker }}</li>
@@ -32,14 +42,20 @@
                 </ul>
             </div>
         {% else %}
-            <p>Confirm only if this account should be permanently removed.</p>
+            <p>Confirm to remove this account from active use and place it in Trash.</p>
         {% endif %}
 
         <div class="d-flex flex-wrap gap-2">
             {% if can_delete %}
                 <form method="post">
                     {% csrf_token %}
-                    <button type="submit" class="btn btn-danger">Permanently Delete Employee</button>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" name="confirm_delete" value="yes" id="confirm-delete" required>
+                        <label class="form-check-label fw-semibold" for="confirm-delete">
+                            I agree to move this employee account to Trash.
+                        </label>
+                    </div>
+                    <button type="submit" class="btn btn-danger">Move Employee to Trash</button>
                 </form>
             {% endif %}
             <a href="{% url 'accounts:employee_detail' employee.pk %}" class="btn btn-wh-outline">Cancel</a>

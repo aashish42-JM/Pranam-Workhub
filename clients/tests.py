@@ -12,6 +12,7 @@ from django.urls import reverse
 from PIL import Image
 
 from projects.models import Project
+from trash.models import TrashItem
 
 from .models import Client, ClientBrandAsset
 
@@ -172,13 +173,22 @@ class ClientManagementTests(TestCase):
         self.assertFalse(ClientBrandAsset.objects.filter(title="Blocked Script").exists())
 
         # Delete valid asset
-        self.client.post(
-            reverse(
-                "clients:brand_asset_delete",
-                kwargs={"pk": self.assigned_client.pk, "asset_pk": asset.pk},
-            )
+        delete_url = reverse(
+            "clients:brand_asset_delete",
+            kwargs={"pk": self.assigned_client.pk, "asset_pk": asset.pk},
         )
-        self.assertFalse(ClientBrandAsset.objects.filter(pk=asset.pk).exists())
+        confirmation = self.client.get(delete_url)
+        self.assertContains(confirmation, "I agree to move this item to Trash.")
+        rejected = self.client.post(delete_url)
+        self.assertEqual(rejected.status_code, 200)
+        response = self.client.post(delete_url, {"confirm_delete": "yes"})
+        self.assertRedirects(
+            response,
+            reverse("clients:client_detail", kwargs={"pk": self.assigned_client.pk}),
+        )
+        self.assertTrue(ClientBrandAsset.objects.filter(pk=asset.pk).exists())
+        self.assertTrue(TrashItem.objects.filter(object_id=str(asset.pk)).exists())
+        self.assertTrue(asset.file.storage.exists(asset.file.name))
 
     def test_employee_scoped_client_access_and_admin_actions_blocked(self):
         self.client.login(username="emp_client", password="EmployeePassword123!")

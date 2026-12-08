@@ -40,7 +40,7 @@
         <div class="wh-card mb-4"><div class="wh-card-header"><h2 class="h6 fw-bold mb-0">Upload History</h2></div><div class="wh-card-body small">
             {% for item in history %}<div class="border-bottom pb-2 mb-2"><strong>{{ item.action|title }}</strong> — v{{ item.managed_file.version }}<div class="text-muted">{{ item.uploaded_by.get_full_name|default:item.uploaded_by.username }} · {{ item.created_at|date:"M d, Y H:i" }}</div></div>{% empty %}<span class="text-muted">No history.</span>{% endfor %}
         </div></div>
-        <form method="post" action="{% url 'content:file_delete' managed_file.pk %}" onsubmit="return confirm('Delete this file version?')">{% csrf_token %}<button class="btn btn-outline-danger w-100">Delete This Version</button></form>
+        <a href="{% url 'content:file_delete' managed_file.pk %}" class="btn btn-outline-danger w-100">Move This Version to Trash</a>
         {% endif %}
     </div>
 </div>

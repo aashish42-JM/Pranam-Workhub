@@ -22,4 +22,5 @@ urlpatterns = [
     path("leave/", include("leave.urls")),
     path("notifications/", include("notifications.urls")),
     path("reports/", include("reports.urls")),
+    path("trash/", include("trash.urls")),
 ]

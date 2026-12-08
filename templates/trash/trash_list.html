@@ -1,0 +1,64 @@
+{% extends "layouts/app_shell.html" %}
+
+{% block title %}Trash{% endblock %}
+
+{% block content %}
+{% include "components/page_header.html" with title=page_title subtitle=page_subtitle badge_text="Admin Only" %}
+
+<div class="alert alert-info">
+    Items stay here until an administrator explicitly purges them. Purging is permanent.
+    Employee-linked operational history is preserved and may prevent permanent account purge.
+</div>
+
+<div class="wh-card">
+    <div class="table-responsive">
+        <table class="table wh-table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Item</th>
+                    <th>Type</th>
+                    <th>Removed</th>
+                    <th>Removed by</th>
+                    <th>Linked records retained</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in trash_items %}
+                    <tr>
+                        <td class="fw-semibold">{{ item.object_label }}</td>
+                        <td>{{ item.content_type.name }}</td>
+                        <td>{{ item.deleted_at|date:"M d, Y H:i" }}</td>
+                        <td>{{ item.deleted_by.get_full_name|default:item.deleted_by.username|default:"Unknown" }}</td>
+                        <td>
+                            {% for relation in item.related_records %}
+                                <span class="badge text-bg-secondary">{{ relation.count }} {{ relation.model }}</span>
+                            {% empty %}
+                                <span class="text-muted">None recorded</span>
+                            {% endfor %}
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <form method="post" action="{% url 'trash:restore' item.pk %}" class="d-inline">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-wh-outline btn-sm">Restore</button>
+                            </form>
+                            <form method="post" action="{% url 'trash:purge' item.pk %}" class="d-inline">
+                                {% csrf_token %}
+                                <label class="visually-hidden" for="purge-{{ item.pk }}">Confirm permanent purge</label>
+                                <input class="form-check-input" type="checkbox" name="confirm_purge" value="yes" id="purge-{{ item.pk }}" required>
+                                <button type="submit" class="btn btn-danger btn-sm">Purge</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="6" class="p-4">
+                            {% include "components/empty_state.html" with icon="bi-trash" title="Trash is empty" message="Items you move to Trash will appear here." %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

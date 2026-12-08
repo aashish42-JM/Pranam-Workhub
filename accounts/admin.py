@@ -33,6 +33,9 @@ class UserAdmin(BaseUserAdmin):
     search_fields = ("username", "first_name", "last_name", "email", "designation")
     ordering = ("username",)
 
+    def has_delete_permission(self, request, obj=None):
+        return False
+
     fieldsets = BaseUserAdmin.fieldsets + (
         (
             "Pranam WorkHub Profile",

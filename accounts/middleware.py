@@ -22,6 +22,10 @@ class RequirePasswordChangeMiddleware:
         if not user.is_authenticated:
             return None
 
+        if not user.is_active:
+            logout(request)
+            return redirect("accounts:login")
+
         if user.is_demo_account and not settings.DEBUG:
             logout(request)
             return redirect("accounts:login")
